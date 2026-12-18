@@ -1,0 +1,84 @@
+{
+  "benchmark_suite": "aegis-flow-v1-multi-agent-dag",
+  "topology": "6-node fan-out/fan-in multi-agent DAG (1 planner -> 4 specialists -> 1 synthesizer)",
+  "total_dag_runs": 300,
+  "runs_per_scenario": 75,
+  "fault_injection_rate_limit_429_pct": 15.0,
+  "harness_wall_time_s": 2.22,
+  "headline_metrics": {
+    "parallel_speedup_multiplier_p50": 1.64,
+    "aegis_routed_speedup_vs_sequential_p50": 2.75,
+    "unprotected_429_success_rate_pct": 46.67,
+    "aegis_protected_429_success_rate_pct": 100.0,
+    "success_rate_recovery_delta_pct": 53.33,
+    "static_frontier_avg_cost_usd": 0.027881,
+    "aegis_semantic_avg_cost_usd": 0.008874,
+    "avg_usd_cost_reduction_pct": 68.17
+  },
+  "scenarios": {
+    "sequential_chain": {
+      "scenario_id": "sequential_chain",
+      "label": "(a) Sequential Chain (Static Frontier)",
+      "runs": 75,
+      "success_count": 75,
+      "success_rate_pct": 100.0,
+      "latency_ms": {
+        "mean": 246.56,
+        "p50": 252.53,
+        "p95": 277.91,
+        "p99": 279.1
+      },
+      "avg_internal_parallel_speedup": 1.0,
+      "avg_cost_usd": 0.027881,
+      "total_fallback_reroutes": 0
+    },
+    "topological_parallel_dag": {
+      "scenario_id": "topological_parallel_dag",
+      "label": "(b) Topological Parallel DAG (asyncio.gather)",
+      "runs": 75,
+      "success_count": 75,
+      "success_rate_pct": 100.0,
+      "latency_ms": {
+        "mean": 151.6,
+        "p50": 154.14,
+        "p95": 167.29,
+        "p99": 171.16
+      },
+      "avg_internal_parallel_speedup": 1.76,
+      "avg_cost_usd": 0.027881,
+      "total_fallback_reroutes": 0
+    },
+    "fault_injected_without_cb": {
+      "scenario_id": "fault_injected_without_cb",
+      "label": "(c) Fault-Injected (15% HTTP 429) WITHOUT Circuit Breaker",
+      "runs": 75,
+      "success_count": 35,
+      "success_rate_pct": 46.67,
+      "latency_ms": {
+        "mean": 138.29,
+        "p50": 131.4,
+        "p95": 207.63,
+        "p99": 229.83
+      },
+      "avg_internal_parallel_speedup": 1.55,
+      "avg_cost_usd": 0.017886,
+      "total_fallback_reroutes": 0
+    },
+    "fault_injected_with_aegis": {
+      "scenario_id": "fault_injected_with_aegis",
+      "label": "(d) Fault-Injected (15% HTTP 429) WITH Aegis Circuit Breaker + Semantic Router",
+      "runs": 75,
+      "success_count": 75,
+      "success_rate_pct": 100.0,
+      "latency_ms": {
+        "mean": 93.83,
+        "p50": 91.86,
+        "p95": 128.3,
+        "p99": 147.31
+      },
+      "avg_internal_parallel_speedup": 1.42,
+      "avg_cost_usd": 0.008874,
+      "total_fallback_reroutes": 12
+    }
+  }
+}
