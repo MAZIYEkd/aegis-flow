@@ -95,6 +95,13 @@ Reproducible in ~2.2 seconds via `python benchmarks/run_benchmarks.py` (results 
 
 ---
 
+## Methodology & Limitations
+
+- Benchmarks run on `DeterministicAgentExecutor` (`aegis_flow/engine.py`), a **seeded simulator**: node latency is the catalog's typical model latency scaled by 0.15, and HTTP 429 faults are injected with a seeded RNG. No real LLM calls are made.
+- USD cost is **estimated** from per-token prices in `MODEL_CATALOG`, not billed usage.
+- The semantic router is a **heuristic** (keyword/structure complexity score + budget pressure), not a learned model.
+- The numbers validate scheduler/circuit-breaker correctness and *relative* gains (parallel vs. sequential, with vs. without breaker). Absolute latency and cost will differ with real providers.
+- State is in-memory; there is no durable persistence or distributed scheduling.
 ## Quickstart
 
 ### 1. Python Runtime, Unit Tests & Benchmarks
