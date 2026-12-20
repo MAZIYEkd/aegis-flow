@@ -23,9 +23,18 @@ Authored by **MA ZIYE** (`@MAZIYEkd` · M.S. @ Kyushu University):
 
 ---
 
+## About this project · このリポジトリについて
+
+- **Why:** In my previous job I operated a multi-tenant cloud platform used by 40+ organizations and saw how one throttled or failing component cascades into wider outages. I built this prototype to reproduce that kind of cascade for LLM agent workflows (HTTP 429, timeouts, budget overrun) and to see how parallel DAG scheduling and circuit breakers contain it.
+- **How:** Built with an AI coding agent (Google Antigravity).
+- **Status:** Learning prototype, not a production system. Model calls, latency and HTTP 429 faults are **simulated** with a seeded RNG (see *Methodology & Limitations* below). State is in-memory.
+- **日本語:** 前職でマルチテナントのクラウド基盤を運用し、一部の障害が全体に連鎖する場面を経験しました。そのような連鎖をLLMエージェントのワークフローで再現し、DAGの並列スケジューリングとサーキットブレーカーでどう抑えられるかを確かめるため、コーディングエージェント（Google Antigravity）を活用して作成した学習用プロトタイプです。LLM呼び出し・遅延・HTTP 429はシミュレーションです。
+
+---
+
 ## Executive Summary
 
-**Aegis-Flow** is a production-grade asynchronous multi-agent orchestration engine and observability workbench engineered to eliminate the four primary failure modes of agentic systems in production: **sequential latency compounding**, **cascading HTTP 429 rate-limit outages**, **unbounded frontier token burn**, and **non-deterministic partial failure waste**.
+**Aegis-Flow** is a learning prototype of an asynchronous multi-agent orchestration engine and observability workbench. It explores four common failure modes of agentic systems: **sequential latency compounding**, **cascading HTTP 429 rate-limit outages**, **unbounded frontier token burn**, and **non-deterministic partial failure waste**.
 
 1. **Topological BSP Wave Concurrency (`asyncio.gather`):** Validates graph acyclicity upfront via Kahn's algorithm with exact cycle diagnostics, partitions agents into parallel topological waves, and commits wave outputs in deterministic `node_id` order.
 2. **3-State Model-Tier Circuit Breakers (`CLOSED → OPEN → HALF_OPEN`):** Isolates throttled or degraded endpoints (`claude-3.7-sonnet`, `gemini-2.5-pro`) and fails over seamlessly across multi-provider fallback chains down to low-latency `gemini-2.5-flash` and local `local-qwen-vllm`.
@@ -77,7 +86,7 @@ For full design rationale, mathematical utility formulation, and trade-off analy
 
 ---
 
-## Verified Empirical Benchmarks (300 Multi-Agent 6-Node DAG Runs)
+## Simulated Benchmarks (300 Multi-Agent 6-Node DAG Runs, no real LLM calls)
 
 Reproducible in ~2.2 seconds via `python benchmarks/run_benchmarks.py` (results committed in [`benchmarks/results.json`](benchmarks/results.json)). Evaluates a canonical 6-node fan-out/fan-in multi-agent DAG (`1 planner → 4 concurrent specialists → 1 executive synthesizer`) across 75 trials per configuration:
 
@@ -159,7 +168,7 @@ aegis-flow/
 │   └── telemetry.py         # Longest-path critical-path DP solver & OTLP JSON trace exporter
 ├── benchmarks/
 │   ├── run_benchmarks.py    # 300-run multi-agent async DAG benchmark harness
-│   └── results.json         # Verified p50/p95/p99 latency, 429 resilience & cost metrics
+│   └── results.json         # Simulated p50/p95/p99 latency, 429 resilience & cost metrics
 ├── docs/
 │   └── ADR-001-deterministic-dag-and-circuit-breaking.md
 ├── tests/                   # 25 pytest unit & async integration tests
