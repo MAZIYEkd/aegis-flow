@@ -4,22 +4,21 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
-  CheckCircle2,
   Clock,
   Copy,
-  Cpu,
   Download,
   ExternalLink,
-  Flame,
   GitBranch,
+  Info,
   Key,
   Layers,
   Lock,
+  Moon,
   Play,
   RotateCcw,
   Shield,
   Sliders,
-  Sparkles,
+  Sun,
   Terminal,
   TrendingDown,
   Zap,
@@ -32,7 +31,6 @@ import {
   executeInteractiveDag,
   scoreSemanticRoute,
 } from './engine/liveRunner';
-import { TRANSLATIONS } from './i18n/translations';
 import {
   AgentNodeDef,
   ChaosConfig,
@@ -47,6 +45,9 @@ import {
 } from './types/aegis';
 
 type InspectorTab = 'routing' | 'output' | 'otel';
+type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'aegis-flow_theme_v2';
 
 const TIER_DISPLAY_ORDER: ModelTier[] = [
   'claude-3.7-sonnet',
@@ -59,29 +60,472 @@ const SHORT_TIER_LABEL: Record<ModelTier, string> = {
   'claude-3.7-sonnet': 'Claude 3.7 Sonnet',
   'gemini-2.5-pro': 'Gemini 2.5 Pro',
   'gemini-2.5-flash': 'Gemini 2.5 Flash',
-  'local-qwen-vllm': 'Qwen-vLLM (Local)',
+  'local-qwen-vllm': 'Qwen-vLLM',
 };
 
-const NODE_W = 168;
+const COMPACT_TIER_LABEL: Record<ModelTier, string> = {
+  'claude-3.7-sonnet': 'sonnet-3.7',
+  'gemini-2.5-pro': 'gemini-pro',
+  'gemini-2.5-flash': 'gemini-flash',
+  'local-qwen-vllm': 'qwen-local',
+};
+
+const TIER_SWATCH: Record<ThemeMode, Record<ModelTier, string>> = {
+  light: {
+    'claude-3.7-sonnet': '#0a0a0a',
+    'gemini-2.5-pro': '#52525b',
+    'gemini-2.5-flash': '#1d4ed8',
+    'local-qwen-vllm': '#15803d',
+  },
+  dark: {
+    'claude-3.7-sonnet': '#f4f4f5',
+    'gemini-2.5-pro': '#a1a1aa',
+    'gemini-2.5-flash': '#60a5fa',
+    'local-qwen-vllm': '#4ade80',
+  },
+};
+
+const NODE_W = 172;
 const NODE_H = 84;
 
-function statusAccentColor(status: NodeStatus): string {
-  switch (status) {
-    case 'SUCCEEDED':
-      return '#10b981';
-    case 'FALLBACK_REROUTED':
-      return '#f59e0b';
-    case 'RUNNING':
-      return '#38bdf8';
-    case 'FAILED':
-    case 'CIRCUIT_OPEN':
-      return '#f43f5e';
-    case 'BUDGET_HALTED':
-      return '#eab308';
-    case 'IDLE':
-    default:
-      return '#475569';
-  }
+interface EditorialCopy {
+  homeLabel: string;
+  suiteNavLabel: string;
+  modeOffline: string;
+  modeLive: string;
+  themeToDark: string;
+  themeToLight: string;
+  heroMeta: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  methodologyNote: string;
+  benchHeaderTitle: string;
+  benchStatSpeedup: string;
+  benchStatRecovery: string;
+  benchStatRecoverySub: string;
+  benchStatCost: string;
+  selectPresetLabel: string;
+  queryPromptLabel: string;
+  executeBtn: string;
+  executingBtn: string;
+  resetBtn: string;
+  replayBtn: string;
+  checkpointTitle: string;
+  checkpointDesc: string;
+  kpiWallClock: string;
+  kpiSpeedup: string;
+  kpiCost: string;
+  kpiSavings: string;
+  kpiTokens: string;
+  kpiFailovers: string;
+  kpiSeqSum: string;
+  kpiWaves: string;
+  kpiCap: string;
+  kpiFrontier: string;
+  kpiReplayed: string;
+  kpiNodes: string;
+  kpiStatus: string;
+  kpiReady: string;
+  controlsTitle: string;
+  controlsSubtitle: string;
+  presetHealthy: string;
+  presetFailover: string;
+  presetUnprotected: string;
+  presetBudgetCap: string;
+  toggle429: string;
+  toggle429Desc: string;
+  toggleTimeout: string;
+  toggleTimeoutDesc: string;
+  toggleTightBudget: string;
+  toggleTightBudgetDesc: string;
+  toggleCB: string;
+  toggleCBDesc: string;
+  toggleRouter: string;
+  toggleRouterDesc: string;
+  toggleSeq: string;
+  toggleSeqDesc: string;
+  canvasTitle: string;
+  canvasHint: string;
+  wavePrefix: string;
+  criticalLabel: string;
+  circuitTitle: string;
+  circuitFails: string;
+  circuitTrips: string;
+  inspectorTitle: string;
+  tabRouting: string;
+  tabOutput: string;
+  tabOtel: string;
+  labelComplexity: string;
+  labelReasoning: string;
+  labelBudgetPressure: string;
+  labelUtility: string;
+  labelRationale: string;
+  labelDirective: string;
+  labelTries: string;
+  btnCopy: string;
+  btnCopied: string;
+  waterfallTitle: string;
+  waterfallSubtitle: string;
+  exportOtlpBtn: string;
+  wfColSpan: string;
+  wfColMeta: string;
+  wfEmpty: string;
+  benchTitle: string;
+  benchSubtitle: string;
+  benchColScenario: string;
+  benchColP50: string;
+  benchColP95: string;
+  benchColP99: string;
+  benchColSuccess: string;
+  benchColCost: string;
+  benchFootnote: string;
+  byokTitle: string;
+  byokDesc: string;
+  byokPlaceholder: string;
+  byokNotice: string;
+  byokSave: string;
+  byokClear: string;
+  byokCancel: string;
+  footerSource: string;
+}
+
+const COPY: Record<Locale, EditorialCopy> = {
+  en: {
+    homeLabel: 'MA ZIYE',
+    suiteNavLabel: 'Systems suite navigation',
+    modeOffline: 'Offline sim',
+    modeLive: 'Live Gemini',
+    themeToDark: 'Switch to dark mode',
+    themeToLight: 'Switch to light mode',
+    heroMeta: 'v1.0.0 · Async multi-agent DAG runtime · Python & TypeScript',
+    heroTitle: 'Aegis-Flow',
+    heroSubtitle:
+      'Topological parallel scheduler for multi-agent graphs with a 3-state circuit breaker, complexity- and budget-aware model routing, SHA-256 checkpoint replay, and critical-path trace waterfall.',
+    methodologyNote:
+      'Methodology: Default runs execute on an offline deterministic simulator in the browser (optional BYOK key runs live Gemini calls in browser RAM only). Latency and USD cost values are relative model-catalog estimates, not billed provider telemetry.',
+    benchHeaderTitle: 'Measured suite · 300 6-node runs',
+    benchStatSpeedup: 'p50 speedup',
+    benchStatRecovery: '429 recovery',
+    benchStatRecoverySub: '15% fault rate',
+    benchStatCost: 'Catalog cost',
+    selectPresetLabel: 'DAG topology preset',
+    queryPromptLabel: 'Task input',
+    executeBtn: 'Run DAG',
+    executingBtn: 'Running...',
+    resetBtn: 'Reset',
+    replayBtn: 'Resume checkpoint (+$0.045)',
+    checkpointTitle: 'Budget guardrail halted run — checkpoint saved',
+    checkpointDesc:
+      'Completed upstream nodes are locked under a SHA-256 digest. Resuming allocates +$0.045 and executes only remaining nodes without repeating prior work.',
+    kpiWallClock: 'Wall-clock',
+    kpiSpeedup: 'Parallel speedup',
+    kpiCost: 'Est. spend',
+    kpiSavings: 'vs frontier pin',
+    kpiTokens: 'Tokens',
+    kpiFailovers: 'Failovers / trips',
+    kpiSeqSum: 'seq sum',
+    kpiWaves: 'waves',
+    kpiCap: 'cap',
+    kpiFrontier: 'frontier',
+    kpiReplayed: 'replayed',
+    kpiNodes: 'nodes',
+    kpiStatus: 'status',
+    kpiReady: 'READY',
+    controlsTitle: 'Fault injection & guardrails',
+    controlsSubtitle: 'Toggle upstream failures and runtime controls to compare behavior',
+    presetHealthy: 'Healthy parallel',
+    presetFailover: '429 + failover',
+    presetUnprotected: '429 unprotected',
+    presetBudgetCap: '$0.005 cap',
+    toggle429: 'HTTP 429 rate-limit storm',
+    toggle429Desc: 'Throttles frontier endpoints to trip circuit OPEN and trigger fallback',
+    toggleTimeout: 'Latency timeout spike',
+    toggleTimeoutDesc: 'Triggers per-node deadline timeout and jittered exponential retry',
+    toggleTightBudget: 'Tight cost cap ($0.005)',
+    toggleTightBudgetDesc: 'Halts before exceeding $0.005 and emits a replayable checkpoint',
+    toggleCB: '3-state circuit breaker',
+    toggleCBDesc: 'CLOSED → OPEN → HALF_OPEN state machine with cross-tier failover',
+    toggleRouter: 'Complexity & budget router',
+    toggleRouterDesc: 'Scores reasoning depth, latency SLA, and remaining budget across 4 tiers',
+    toggleSeq: 'Force sequential chain',
+    toggleSeqDesc: 'Disables parallel wave gather to measure fan-out speedup directly',
+    canvasTitle: 'Topological DAG canvas',
+    canvasHint: 'Select any node to inspect routing scores, output, and OTel span JSON',
+    wavePrefix: 'WAVE',
+    criticalLabel: 'CRITICAL PATH',
+    circuitTitle: 'Model circuit breakers',
+    circuitFails: 'fails',
+    circuitTrips: 'trips',
+    inspectorTitle: 'Node inspector',
+    tabRouting: 'Routing',
+    tabOutput: 'Output',
+    tabOtel: 'OTel JSON',
+    labelComplexity: 'Complexity score',
+    labelReasoning: 'Reasoning depth',
+    labelBudgetPressure: 'Budget pressure',
+    labelUtility: 'utility',
+    labelRationale: 'Routing rationale',
+    labelDirective: 'System directive',
+    labelTries: 'tries',
+    btnCopy: 'Copy',
+    btnCopied: 'Copied',
+    waterfallTitle: 'Execution waterfall & critical path',
+    waterfallSubtitle: 'Timeline overlap across concurrent topological waves',
+    exportOtlpBtn: 'Export OTLP JSON',
+    wfColSpan: 'SPAN / NODE',
+    wfColMeta: 'MODEL · COST',
+    wfEmpty: 'No spans recorded yet. Run a DAG to inspect execution timing.',
+    benchTitle: 'Offline benchmark results (300 6-node DAG runs)',
+    benchSubtitle:
+      'Generated by benchmarks/run_benchmarks.py across sequential, parallel gather, and 15% HTTP 429 injection',
+    benchColScenario: 'Configuration',
+    benchColP50: 'p50',
+    benchColP95: 'p95',
+    benchColP99: 'p99',
+    benchColSuccess: 'Success',
+    benchColCost: 'Avg est. USD',
+    benchFootnote:
+      'Trade-offs & limitations: These measurements come from an offline deterministic harness with modeled latency distributions and static catalog rates. Real LLM endpoints add network jitter, streaming variance, prompt-caching effects, and model-quality differences across tiers.',
+    byokTitle: 'Live Gemini API mode (optional)',
+    byokDesc:
+      'By default Aegis-Flow uses the offline deterministic simulator. You may optionally enter a Gemini API key to send real requests from each DAG node.',
+    byokPlaceholder: 'AIzaSy... (browser RAM only)',
+    byokNotice:
+      'The key stays strictly in React state (never written to localStorage, cookies, or any backend) and calls generativelanguage.googleapis.com directly.',
+    byokSave: 'Use live Gemini',
+    byokClear: 'Revert to simulator',
+    byokCancel: 'Close',
+    footerSource: 'Source',
+  },
+  zh: {
+    homeLabel: 'MA ZIYE',
+    suiteNavLabel: '系统套件导航',
+    modeOffline: '离线仿真',
+    modeLive: 'Gemini 实时',
+    themeToDark: '切换深色模式',
+    themeToLight: '切换浅色模式',
+    heroMeta: 'v1.0.0 · 异步多智能体 DAG 运行时 · Python 与 TypeScript',
+    heroTitle: 'Aegis-Flow',
+    heroSubtitle:
+      '面向多智能体图的拓扑并行调度器，内置三态熔断器、复杂度与预算感知路由、SHA-256 检查点重放以及关键路径瀑布流视图。',
+    methodologyNote:
+      '方法说明：默认在浏览器内通过离线确定性仿真器运行（可选填 BYOK 密钥，仅在浏览器内存中直连 Gemini API）。延迟与美元成本为基于模型目录费率的相对估算值，非真实账单遥测。',
+    benchHeaderTitle: '基准结果 · 300 次 6 节点运行',
+    benchStatSpeedup: 'p50 加速比',
+    benchStatRecovery: '429 成功率',
+    benchStatRecoverySub: '15% 限流注入',
+    benchStatCost: '目录估算成本',
+    selectPresetLabel: 'DAG 拓扑预设',
+    queryPromptLabel: '任务输入',
+    executeBtn: '运行 DAG',
+    executingBtn: '运行中...',
+    resetBtn: '重置',
+    replayBtn: '恢复检查点 (+$0.045)',
+    checkpointTitle: '预算护栏已停止运行 — 检查点已保存',
+    checkpointDesc:
+      '已完成的上游节点已通过 SHA-256 摘要锁定。恢复执行将追加 $0.045 预算，仅运行剩余未完成节点，避免重复计算。',
+    kpiWallClock: '墙钟延迟',
+    kpiSpeedup: '并行加速比',
+    kpiCost: '估算花费',
+    kpiSavings: '较全前沿模型',
+    kpiTokens: 'Tokens',
+    kpiFailovers: '回退 / 熔断',
+    kpiSeqSum: '串行累计',
+    kpiWaves: '波次',
+    kpiCap: '上限',
+    kpiFrontier: '前沿基线',
+    kpiReplayed: '重放',
+    kpiNodes: '节点',
+    kpiStatus: '状态',
+    kpiReady: '就绪',
+    controlsTitle: '故障注入与护栏',
+    controlsSubtitle: '切换上游故障与调度策略以对比行为差异',
+    presetHealthy: '正常并行',
+    presetFailover: '429 + 自动回退',
+    presetUnprotected: '429 无保护',
+    presetBudgetCap: '$0.005 上限',
+    toggle429: 'HTTP 429 限流风暴',
+    toggle429Desc: '对前沿模型端点注入限流，触发 OPEN 熔断与跨层降级',
+    toggleTimeout: '延迟超时尖峰',
+    toggleTimeoutDesc: '触发单节点截止时间超时与带抖动的指数退避重试',
+    toggleTightBudget: '严格成本上限 ($0.005)',
+    toggleTightBudgetDesc: '在超出 $0.005 前安全停机并输出可重放检查点',
+    toggleCB: '三态熔断器',
+    toggleCBDesc: 'CLOSED → OPEN → HALF_OPEN 状态机，支持跨模型层级回退',
+    toggleRouter: '复杂度与预算路由',
+    toggleRouterDesc: '按推理深度、延迟 SLA 与剩余预算在 4 层模型间评分选择',
+    toggleSeq: '强制串行链',
+    toggleSeqDesc: '关闭并行波次 gather 以直接对比扇出加速比',
+    canvasTitle: '拓扑 DAG 画布',
+    canvasHint: '点击任意节点检查路由评分、输出内容与 OTel Span JSON',
+    wavePrefix: '波次',
+    criticalLabel: '关键路径',
+    circuitTitle: '模型熔断器状态',
+    circuitFails: '失败',
+    circuitTrips: '跳闸',
+    inspectorTitle: '节点检查器',
+    tabRouting: '路由',
+    tabOutput: '输出',
+    tabOtel: 'OTel JSON',
+    labelComplexity: '复杂度评分',
+    labelReasoning: '推理深度',
+    labelBudgetPressure: '预算压力',
+    labelUtility: '效用',
+    labelRationale: '路由依据',
+    labelDirective: '系统指令',
+    labelTries: '尝试',
+    btnCopy: '复制',
+    btnCopied: '已复制',
+    waterfallTitle: '执行瀑布流与关键路径',
+    waterfallSubtitle: '并行拓扑波次的时间轴重叠与瓶颈路径',
+    exportOtlpBtn: '导出 OTLP JSON',
+    wfColSpan: 'SPAN / 节点',
+    wfColMeta: '模型 · 成本',
+    wfEmpty: '暂无 Span 记录。运行一次 DAG 以查看执行时序。',
+    benchTitle: '离线基准测试结果（300 次 6 节点 DAG 运行）',
+    benchSubtitle:
+      '由 benchmarks/run_benchmarks.py 生成：对比串行链、并行 gather 与 15% HTTP 429 注入',
+    benchColScenario: '配置方案',
+    benchColP50: 'p50',
+    benchColP95: 'p95',
+    benchColP99: 'p99',
+    benchColSuccess: '成功率',
+    benchColCost: '平均估算 USD',
+    benchFootnote:
+      '权衡与局限：以上数据来自离线确定性基准脚本（使用建模的延迟分布与静态模型目录费率）。真实 LLM 接口还存在网络抖动、流式输出波动、Prompt 缓存以及不同层级间的回答质量差异。',
+    byokTitle: 'Gemini 实时 API 模式（可选）',
+    byokDesc:
+      'Aegis-Flow 默认使用离线确定性仿真器。您也可以选择输入 Gemini API Key，在各 DAG 节点间发送真实请求。',
+    byokPlaceholder: 'AIzaSy...（仅保留在浏览器内存）',
+    byokNotice:
+      '密钥仅驻留在 React 内存状态中（不会写入 localStorage、Cookie 或任何后端服务器），仅直接请求 generativelanguage.googleapis.com。',
+    byokSave: '启用 Gemini',
+    byokClear: '切回仿真器',
+    byokCancel: '关闭',
+    footerSource: '源码',
+  },
+  ja: {
+    homeLabel: 'MA ZIYE',
+    suiteNavLabel: 'スイートナビゲーション',
+    modeOffline: 'オフライン検証',
+    modeLive: 'Gemini 実 API',
+    themeToDark: 'ダークモードに切替',
+    themeToLight: 'ライトモードに切替',
+    heroMeta: 'v1.0.0 · 非同期マルチエージェント DAG ランタイム · Python / TypeScript',
+    heroTitle: 'Aegis-Flow',
+    heroSubtitle:
+      'マルチエージェントグラフ向けのトポロジカル並列スケジューラ。3状態サーキットブレーカー、複雑度・予算ルーター、SHA-256 チェックポイント再開、クリティカルパス・ウォーターフォールを備えます。',
+    methodologyNote:
+      '検証方針：既定ではブラウザ内のオフライン決定論的シミュレータで実行されます（任意の BYOK キーはブラウザの RAM のみに保持され、Gemini API を直接呼び出します）。遅延とコストはモデルカタログに基づく相対的な推定値であり、実請求データではありません。',
+    benchHeaderTitle: 'ベンチマーク · 6ノード × 300回',
+    benchStatSpeedup: 'p50 高速化',
+    benchStatRecovery: '429 成功率',
+    benchStatRecoverySub: '15% 障害注入',
+    benchStatCost: 'カタログ推定コスト',
+    selectPresetLabel: 'DAG トポロジープリセット',
+    queryPromptLabel: 'タスク入力',
+    executeBtn: 'DAG を実行',
+    executingBtn: '実行中...',
+    resetBtn: 'リセット',
+    replayBtn: 'チェックポイント再開 (+$0.045)',
+    checkpointTitle: '予算上限により停止 — チェックポイントを保存',
+    checkpointDesc:
+      '完了済みの上流ノードは SHA-256 ダイジェストで固定されています。再開すると +$0.045 を追加し、未完了ノードのみを実行します。',
+    kpiWallClock: '実時間遅延',
+    kpiSpeedup: '並列加速比',
+    kpiCost: '推定コスト',
+    kpiSavings: '上位固定比',
+    kpiTokens: 'Tokens',
+    kpiFailovers: '迂回 / 遮断',
+    kpiSeqSum: '逐次合計',
+    kpiWaves: 'ウェーブ',
+    kpiCap: '上限',
+    kpiFrontier: '上位基準',
+    kpiReplayed: '再開',
+    kpiNodes: 'ノード',
+    kpiStatus: '状態',
+    kpiReady: '待機中',
+    controlsTitle: '障害注入とガードレール',
+    controlsSubtitle: '上流障害や制御方式を切り替えて挙動を比較',
+    presetHealthy: '正常並列',
+    presetFailover: '429 + 迂回',
+    presetUnprotected: '429 保護なし',
+    presetBudgetCap: '$0.005 上限',
+    toggle429: 'HTTP 429 レート制限',
+    toggle429Desc: '上位エンドポイントに制限を注入し、OPEN 遮断と代替層への迂回を検証',
+    toggleTimeout: 'タイムアウト遅延スパイク',
+    toggleTimeoutDesc: 'ノード単位のタイムアウトとジッター付き指数バックオフ再試行を発動',
+    toggleTightBudget: '厳格コスト上限 ($0.005)',
+    toggleTightBudgetDesc: '$0.005 超過前に安全停止し、再開可能なチェックポイントを保存',
+    toggleCB: '3状態サーキットブレーカー',
+    toggleCBDesc: 'CLOSED → OPEN → HALF_OPEN の状態遷移で階層間フェイルオーバー',
+    toggleRouter: '複雑度・予算ルーター',
+    toggleRouterDesc: '推論深度・遅延 SLA・残余予算から 4 階層モデルをスコア評価',
+    toggleSeq: '逐次チェーン強制',
+    toggleSeqDesc: '並列ウェーブ gather を無効化して並列化倍率を比較計測',
+    canvasTitle: 'トポロジカル DAG キャンバス',
+    canvasHint: 'ノードをクリックしてルーティング根拠・出力・OTel Span JSON を確認',
+    wavePrefix: 'WAVE',
+    criticalLabel: 'クリティカルパス',
+    circuitTitle: 'サーキットブレーカー状態',
+    circuitFails: '失敗',
+    circuitTrips: '遮断',
+    inspectorTitle: 'ノードインスペクタ',
+    tabRouting: 'ルーティング',
+    tabOutput: '出力',
+    tabOtel: 'OTel JSON',
+    labelComplexity: '複雑度スコア',
+    labelReasoning: '推論深度',
+    labelBudgetPressure: '予算負荷',
+    labelUtility: '効用',
+    labelRationale: '選定理由',
+    labelDirective: 'システム指示',
+    labelTries: '試行',
+    btnCopy: 'コピー',
+    btnCopied: '済',
+    waterfallTitle: '実行ウォーターフォールとクリティカルパス',
+    waterfallSubtitle: '並列ウェーブのタイムライン重なりとボトルネック経路',
+    exportOtlpBtn: 'OTLP JSON 出力',
+    wfColSpan: 'SPAN / ノード',
+    wfColMeta: 'モデル · コスト',
+    wfEmpty: 'Span がまだありません。DAG を実行してタイムラインを表示してください。',
+    benchTitle: 'オフラインベンチマーク結果（6ノード DAG × 300回）',
+    benchSubtitle:
+      'benchmarks/run_benchmarks.py による計測：逐次・並列 gather・15% HTTP 429 注入の比較',
+    benchColScenario: '構成',
+    benchColP50: 'p50',
+    benchColP95: 'p95',
+    benchColP99: 'p99',
+    benchColSuccess: '成功率',
+    benchColCost: '平均推定 USD',
+    benchFootnote:
+      '制約とトレードオフ：これらの数値は、モデル化した遅延分布と静的カタログ単価を用いたオフライン決定論的ハーネスの結果です。実際の LLM API ではネットワーク揺らぎ、ストリーミング特性、キャッシュ効果、モデル間の品質差が生じます。',
+    byokTitle: 'ライブ Gemini API モード（任意）',
+    byokDesc:
+      '既定ではオフライン決定論的シミュレータを使用します。任意で Gemini API キーを入力すると、各ノードで実リクエストを実行できます。',
+    byokPlaceholder: 'AIzaSy...（ブラウザ RAM のみ）',
+    byokNotice:
+      'キーは React のメモリ状態のみに保持され、localStorage・Cookie・外部サーバーには保存されません。generativelanguage.googleapis.com を直接呼び出します。',
+    byokSave: 'Gemini を使用',
+    byokClear: 'シミュレータに戻す',
+    byokCancel: '閉じる',
+    footerSource: 'リポジトリ',
+  },
+};
+
+function renderTextWithInlineCode(text: string): React.ReactNode {
+  if (!text.includes('`')) return text;
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      return (
+        <code key={idx} className="inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
 }
 
 function truncateText(str: string, maxChars: number): string {
@@ -89,9 +533,28 @@ function truncateText(str: string, maxChars: number): string {
   return `${str.slice(0, maxChars - 1)}…`;
 }
 
+function readInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export default function App(): React.ReactElement {
   const [locale, setLocale] = useState<Locale>('en');
-  const t = TRANSLATIONS[locale];
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const c = COPY[locale];
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   const [selectedPresetId, setSelectedPresetId] = useState<string>(WORKFLOW_PRESETS[0].preset_id);
   const activePreset: WorkflowPresetDef = useMemo(
@@ -130,6 +593,57 @@ export default function App(): React.ReactElement {
   const runSeqRef = useRef<number>(0);
   const circuitsRef = useRef<Record<ModelTier, CircuitSnapshot>>(circuits);
   circuitsRef.current = circuits;
+
+  const isDark = theme === 'dark';
+  const swatch = TIER_SWATCH[theme];
+
+  const semanticColors = useMemo(
+    () => ({
+      sage: isDark ? '#4ade80' : '#15803d',
+      sageBg: isDark ? 'rgba(21, 128, 61, 0.16)' : '#f0fdf4',
+      sageBorder: isDark ? 'rgba(74, 222, 128, 0.35)' : '#bbf7d0',
+      ochre: isDark ? '#facc15' : '#a16207',
+      ochreBg: isDark ? 'rgba(161, 98, 7, 0.18)' : '#fefce8',
+      ochreBorder: isDark ? 'rgba(250, 204, 21, 0.36)' : '#fde68a',
+      crimson: isDark ? '#f87171' : '#b91c1c',
+      crimsonBg: isDark ? 'rgba(185, 28, 28, 0.18)' : '#fef2f2',
+      crimsonBorder: isDark ? 'rgba(248, 113, 113, 0.38)' : '#fecaca',
+      blue: isDark ? '#60a5fa' : '#1d4ed8',
+      ink: isDark ? '#fafafa' : '#0a0a0a',
+      inkMuted: isDark ? '#a1a1aa' : '#52525b',
+      inkSubtle: isDark ? '#71717a' : '#71717a',
+      nodeFill: isDark ? '#111113' : '#ffffff',
+      nodeSelectedFill: isDark ? '#18181b' : '#fafafa',
+      borderIdle: isDark ? '#3f3f46' : '#d4d4d8',
+      borderHairline: isDark ? '#27272a' : '#e4e4e7',
+      edgeIdle: isDark ? '#3f3f46' : '#d4d4d8',
+      edgeDone: isDark ? '#71717a' : '#71717a',
+      badgeIdleBg: isDark ? '#18181b' : '#f4f4f5',
+      barText: isDark ? '#09090b' : '#ffffff',
+    }),
+    [isDark]
+  );
+
+  const nodeStatusColor = useCallback(
+    (status: NodeStatus): string => {
+      switch (status) {
+        case 'SUCCEEDED':
+          return semanticColors.sage;
+        case 'FALLBACK_REROUTED':
+        case 'BUDGET_HALTED':
+          return semanticColors.ochre;
+        case 'RUNNING':
+          return semanticColors.blue;
+        case 'FAILED':
+        case 'CIRCUIT_OPEN':
+          return semanticColors.crimson;
+        case 'IDLE':
+        default:
+          return semanticColors.borderIdle;
+      }
+    },
+    [semanticColors]
+  );
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, AgentNodeDef>();
@@ -243,7 +757,7 @@ export default function App(): React.ReactElement {
     [activePreset, chaos, geminiApiKey, locale, userQuery]
   );
 
-  // Auto-run initial deterministic wave execution once on studio mount so flamegraph & metrics gleam immediately
+  // Auto-run initial deterministic wave execution once on mount
   const didAutoMountRun = useRef<boolean>(false);
   useEffect(() => {
     if (!didAutoMountRun.current) {
@@ -409,8 +923,7 @@ export default function App(): React.ReactElement {
     URL.revokeObjectURL(url);
   };
 
-  const selectedNode: AgentNodeDef =
-    nodeMap.get(selectedNodeId) || activePreset.nodes[0];
+  const selectedNode: AgentNodeDef = nodeMap.get(selectedNodeId) || activePreset.nodes[0];
   const selectedSpan: SpanRecord | undefined = spanByNodeId.get(selectedNode.node_id);
 
   const previewRouting = useMemo(() => {
@@ -423,7 +936,14 @@ export default function App(): React.ReactElement {
       circuits,
       chaos.enableCircuitBreaker
     );
-  }, [activePreset, chaos.enableCircuitBreaker, chaos.tightCostBudget, circuits, selectedNode, selectedSpan]);
+  }, [
+    activePreset,
+    chaos.enableCircuitBreaker,
+    chaos.tightCostBudget,
+    circuits,
+    selectedNode,
+    selectedSpan,
+  ]);
 
   const criticalEdgePairs = useMemo(() => {
     const pairs = new Set<string>();
@@ -493,45 +1013,41 @@ export default function App(): React.ReactElement {
 
   return (
     <div>
-      {/* ===== Unified Cross-Suite Navigation Bar ===== */}
+      {/* ===== Minimal Single-Row Top Bar ===== */}
       <header className="suite-topbar">
         <div className="suite-topbar-inner">
           <div className="suite-left">
             <a
               href={PROFILE_CONFIG.portfolioHubUrl}
               className="hub-back-link"
-              title={`${PROFILE_CONFIG.authorDisplayName} — ${t.portfolioHub}`}
+              title={`${PROFILE_CONFIG.displayName} — ${PROFILE_CONFIG.portfolioHubUrl}`}
             >
               <ArrowLeft size={13} />
-              <span>{t.portfolioHub}</span>
+              <span>{c.homeLabel}</span>
             </a>
 
-            <nav className="suite-nav-pills" aria-label={t.suiteLabel}>
+            <span className="topbar-divider" aria-hidden="true" />
+
+            <nav className="suite-nav-links" aria-label={c.suiteNavLabel}>
               {PROFILE_CONFIG.siblingStudios.map((studio) => {
                 const isActive = studio.id === PROFILE_CONFIG.currentRepoId;
                 return (
                   <a
                     key={studio.id}
                     href={studio.liveUrl}
-                    className={`suite-pill ${isActive ? 'active' : ''}`}
+                    className={`suite-link mono ${isActive ? 'active' : ''}`}
                     title={studio.tagline}
+                    aria-current={isActive ? 'page' : undefined}
                   >
-                    <span>{studio.name}</span>
+                    {studio.name}
                   </a>
                 );
               })}
             </nav>
-
-            <div className="author-chip">
-              <span className="author-dot" />
-              <strong>{PROFILE_CONFIG.authorDisplayName}</strong>
-              <span className="mono">@{PROFILE_CONFIG.githubHandle}</span>
-              <span>· {PROFILE_CONFIG.affiliation}</span>
-            </div>
           </div>
 
           <div className="suite-right">
-            <div className="locale-switcher" role="group" aria-label="Language Switcher">
+            <div className="locale-switcher" role="group" aria-label="Language switcher">
               <button
                 type="button"
                 className={`locale-btn ${locale === 'en' ? 'active' : ''}`}
@@ -562,9 +1078,22 @@ export default function App(): React.ReactElement {
                 setDraftApiKey(geminiApiKey);
                 setIsByokOpen(true);
               }}
+              title={isLiveGemini ? c.modeLive : c.modeOffline}
             >
-              <Key size={13} />
-              <span>{isLiveGemini ? t.byokButtonLive : t.byokButtonDeterministic}</span>
+              <Key size={12} />
+              <span className="byok-label-text">
+                {isLiveGemini ? c.modeLive : c.modeOffline}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              aria-label={isDark ? c.themeToLight : c.themeToDark}
+              title={isDark ? c.themeToLight : c.themeToDark}
+            >
+              {isDark ? <Sun size={13} /> : <Moon size={13} />}
             </button>
 
             <a
@@ -572,10 +1101,11 @@ export default function App(): React.ReactElement {
               target="_blank"
               rel="noreferrer"
               className="github-link-btn"
+              title={PROFILE_CONFIG.currentRepoUrl}
             >
-              <GitBranch size={13} />
-              <span>GitHub</span>
-              <ExternalLink size={11} />
+              <GitBranch size={12} />
+              <span className="github-label-text">GitHub</span>
+              <ExternalLink size={10} />
             </a>
           </div>
         </div>
@@ -583,63 +1113,59 @@ export default function App(): React.ReactElement {
 
       {/* ===== Main Studio Workspace ===== */}
       <main className="studio-shell">
-        {/* Hero + Embedded Verified Benchmark Summary Banner */}
-        <section className="hero-grid">
-          <div className="hero-card">
-            <div>
-              <div className="hero-eyebrow">
-                <Sparkles size={12} />
-                <span>{t.heroBadge}</span>
-              </div>
-              <h1 className="hero-title">{t.heroTitle}</h1>
-              <p className="hero-subtitle">{t.heroSubtitle}</p>
-            </div>
+        {/* Editorial Hero + Benchmark Summary */}
+        <section className="hero-section">
+          <div>
+            <div className="hero-meta-line mono">{c.heroMeta}</div>
+            <h1 className="hero-title">{c.heroTitle}</h1>
+            <p className="hero-subtitle">{c.heroSubtitle}</p>
+            <p className="methodology-note">
+              <Info size={13} />
+              <span>{c.methodologyNote}</span>
+            </p>
           </div>
 
-          <div className="verified-banner-card">
-            <div className="verified-banner-header">
-              <span className="verified-tag">
-                <CheckCircle2 size={13} />
-                <span>VERIFIED EMPIRICAL BENCHMARK · 300 DAG RUNS</span>
-              </span>
-              <span className="verified-runs-pill mono">benchmarks/results.json</span>
+          <div className="bench-summary-card">
+            <div className="bench-summary-header">
+              <span className="bench-summary-title">{c.benchHeaderTitle}</span>
+              <span className="bench-summary-file mono">benchmarks/results.json</span>
             </div>
 
-            <div className="verified-triad">
-              <div className="verified-stat">
-                <div className="verified-stat-val cyan mono">
-                  {EMPIRICAL_BENCHMARK_DATA.aegisRoutedSpeedupP50}x
+            <div className="bench-triad">
+              <div className="bench-stat">
+                <div className="bench-stat-val mono">
+                  {EMPIRICAL_BENCHMARK_DATA.aegisRoutedSpeedupP50}×
                 </div>
-                <div className="verified-stat-label">p50 Speedup</div>
-                <div className="verified-stat-sub mono">252.5ms → 91.9ms</div>
+                <div className="bench-stat-label">{c.benchStatSpeedup}</div>
+                <div className="bench-stat-sub mono">252.5 → 91.9 ms</div>
               </div>
 
-              <div className="verified-stat">
-                <div className="verified-stat-val emerald mono">
+              <div className="bench-stat">
+                <div className="bench-stat-val sage mono">
                   {EMPIRICAL_BENCHMARK_DATA.aegisProtected429SuccessPct}% vs{' '}
                   {EMPIRICAL_BENCHMARK_DATA.unprotected429SuccessPct}%
                 </div>
-                <div className="verified-stat-label">HTTP-429 Recovery</div>
-                <div className="verified-stat-sub mono">15% Rate-Limit Storm</div>
+                <div className="bench-stat-label">{c.benchStatRecovery}</div>
+                <div className="bench-stat-sub">{c.benchStatRecoverySub}</div>
               </div>
 
-              <div className="verified-stat">
-                <div className="verified-stat-val violet mono">
-                  -{EMPIRICAL_BENCHMARK_DATA.avgCostReductionPct}%
+              <div className="bench-stat">
+                <div className="bench-stat-val mono">
+                  −{EMPIRICAL_BENCHMARK_DATA.avgCostReductionPct}%
                 </div>
-                <div className="verified-stat-label">Token Cost</div>
-                <div className="verified-stat-sub mono">$0.0279 → $0.0089</div>
+                <div className="bench-stat-label">{c.benchStatCost}</div>
+                <div className="bench-stat-sub mono">$0.0279 → $0.0089</div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Preset Selector + Query Input + Execute DAG Button */}
+        {/* Preset Selector + Task Input + Run Controls */}
         <section className="command-bar">
           <div className="field-group">
             <label className="field-label" htmlFor="preset-select">
               <Layers size={12} />
-              <span>{t.selectPresetLabel}</span>
+              <span>{c.selectPresetLabel}</span>
             </label>
             <select
               id="preset-select"
@@ -659,7 +1185,7 @@ export default function App(): React.ReactElement {
           <div className="field-group">
             <label className="field-label" htmlFor="workflow-query">
               <Terminal size={12} />
-              <span>{t.queryPromptLabel}</span>
+              <span>{c.queryPromptLabel}</span>
             </label>
             <input
               id="workflow-query"
@@ -673,42 +1199,38 @@ export default function App(): React.ReactElement {
           <div className="command-actions">
             <button
               type="button"
-              className="btn-execute"
+              className="btn-primary"
               disabled={isExecuting}
               onClick={() => void triggerDagExecution()}
             >
-              <Play size={14} />
-              <span>{isExecuting ? t.executingBtn : t.executeDagBtn}</span>
+              <Play size={13} />
+              <span>{isExecuting ? c.executingBtn : c.executeBtn}</span>
             </button>
 
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={handleResetBreakers}
-            >
-              <RotateCcw size={13} />
-              <span>{t.resetStudioBtn}</span>
+            <button type="button" className="btn-secondary" onClick={handleResetBreakers}>
+              <RotateCcw size={12} />
+              <span>{c.resetBtn}</span>
             </button>
           </div>
         </section>
 
-        {/* Deterministic SHA-256 Checkpoint Replay Banner (when Tight Budget Guardrail halts DAG) */}
+        {/* Budget Halt Checkpoint Replay Banner */}
         {runSummary?.status === 'BUDGET_EXCEEDED' && (
           <section className="checkpoint-banner">
             <div className="checkpoint-banner-left">
-              <AlertTriangle size={20} className="checkpoint-icon" />
+              <AlertTriangle size={18} className="checkpoint-icon" />
               <div>
                 <div className="checkpoint-title">
-                  <span>{t.checkpointBannerTitle}</span>
+                  <span>{c.checkpointTitle}</span>
                   <span className="checkpoint-hash-pill mono">
-                    SHA-256: {runSummary.checkpoint.state_hash.slice(0, 20)}…
+                    SHA-256: {runSummary.checkpoint.state_hash.slice(0, 18)}…
                   </span>
                   <span className="checkpoint-hash-pill mono">
-                    committed={runSummary.checkpoint.completed_nodes.length}/
-                    {activePreset.nodes.length} nodes
+                    {runSummary.checkpoint.completed_nodes.length}/{activePreset.nodes.length}{' '}
+                    {c.kpiNodes}
                   </span>
                 </div>
-                <div className="checkpoint-desc">{t.checkpointBannerDesc}</div>
+                <div className="checkpoint-desc">{c.checkpointDesc}</div>
               </div>
             </div>
 
@@ -718,53 +1240,53 @@ export default function App(): React.ReactElement {
               disabled={isExecuting}
               onClick={handleResumeCheckpoint}
             >
-              <Zap size={14} />
-              <span>{t.replayCheckpointBtn}</span>
+              <Zap size={13} />
+              <span>{c.replayBtn}</span>
             </button>
           </section>
         )}
 
-        {/* 6-Card Live Telemetry KPI Strip */}
+        {/* Unified 6-Cell Telemetry KPI Strip */}
         <section className="kpi-strip">
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricWallClock}</span>
-              <Clock size={13} />
+              <span>{c.kpiWallClock}</span>
+              <Clock size={12} />
             </div>
             <div className="kpi-value mono">
-              {runSummary ? `${runSummary.wall_clock_ms.toFixed(1)}ms` : '—'}
+              {runSummary ? `${runSummary.wall_clock_ms.toFixed(1)} ms` : '—'}
             </div>
             <div className="kpi-sub mono">
               {runSummary
-                ? `seq sum: ${runSummary.sequential_sum_ms.toFixed(1)}ms`
-                : activePreset.subtitle[locale].slice(0, 34)}
+                ? `${c.kpiSeqSum}: ${runSummary.sequential_sum_ms.toFixed(1)} ms`
+                : activePreset.subtitle[locale]}
             </div>
           </div>
 
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricSpeedup}</span>
-              <Zap size={13} />
+              <span>{c.kpiSpeedup}</span>
+              <Zap size={12} />
             </div>
-            <div className="kpi-value mono" style={{ color: '#38bdf8' }}>
-              {runSummary ? `${runSummary.parallel_speedup.toFixed(2)}x` : '—'}
+            <div className="kpi-value mono">
+              {runSummary ? `${runSummary.parallel_speedup.toFixed(2)}×` : '—'}
             </div>
             <div className="kpi-sub mono">
-              {topologicalWaves.length} waves ·{' '}
-              {chaos.forceSequential ? 'sequential' : 'asyncio.gather'}
+              {topologicalWaves.length} {c.kpiWaves} ·{' '}
+              {chaos.forceSequential ? 'sequential' : 'gather'}
             </div>
           </div>
 
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricCost}</span>
-              <Cpu size={13} />
+              <span>{c.kpiCost}</span>
+              <Activity size={12} />
             </div>
             <div className="kpi-value mono">
               {runSummary ? `$${runSummary.total_cost_usd.toFixed(5)}` : '—'}
             </div>
             <div className="kpi-sub mono">
-              cap: $
+              {c.kpiCap}: $
               {(runSummary
                 ? runSummary.budget_limit_usd
                 : chaos.tightCostBudget
@@ -776,67 +1298,71 @@ export default function App(): React.ReactElement {
 
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricSavings}</span>
-              <TrendingDown size={13} />
+              <span>{c.kpiSavings}</span>
+              <TrendingDown size={12} />
             </div>
-            <div className="kpi-value mono" style={{ color: '#34d399' }}>
-              {runSummary ? `-${runSummary.cost_savings_pct.toFixed(1)}%` : '—'}
+            <div
+              className={`kpi-value mono ${runSummary && runSummary.cost_savings_pct > 0 ? 'sage' : ''}`}
+            >
+              {runSummary ? `−${runSummary.cost_savings_pct.toFixed(1)}%` : '—'}
             </div>
             <div className="kpi-sub mono">
               {runSummary
-                ? `frontier: $${runSummary.frontier_baseline_cost_usd.toFixed(5)}`
-                : 'vs Claude 3.7 Sonnet'}
+                ? `${c.kpiFrontier}: $${runSummary.frontier_baseline_cost_usd.toFixed(5)}`
+                : 'Claude 3.7 Sonnet'}
             </div>
           </div>
 
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricTokens}</span>
-              <Activity size={13} />
+              <span>{c.kpiTokens}</span>
+              <Layers size={12} />
             </div>
             <div className="kpi-value mono">
               {runSummary ? runSummary.total_tokens.toLocaleString() : '—'}
             </div>
             <div className="kpi-sub mono">
               {runSummary && runSummary.replayed_nodes > 0
-                ? `replayed ${runSummary.replayed_nodes} ckpt nodes`
-                : `${activePreset.nodes.length} agent nodes`}
+                ? `${c.kpiReplayed}: ${runSummary.replayed_nodes}`
+                : `${activePreset.nodes.length} ${c.kpiNodes}`}
             </div>
           </div>
 
           <div className="kpi-card">
             <div className="kpi-label">
-              <span>{t.metricFailovers}</span>
-              <Shield size={13} />
+              <span>{c.kpiFailovers}</span>
+              <Shield size={12} />
             </div>
             <div
-              className="kpi-value mono"
-              style={{
-                color:
-                  runSummary && runSummary.fallback_reroutes > 0 ? '#fbbf24' : 'var(--text-primary)',
-              }}
+              className={`kpi-value mono ${
+                runSummary?.status === 'FAILED'
+                  ? 'crimson'
+                  : runSummary && runSummary.fallback_reroutes > 0
+                    ? 'ochre'
+                    : ''
+              }`}
             >
               {runSummary
                 ? `${runSummary.fallback_reroutes} / ${runSummary.circuit_trips}`
                 : '0 / 0'}
             </div>
             <div className="kpi-sub mono">
-              status: {runSummary ? runSummary.status : 'READY'}
+              {c.kpiStatus}: {runSummary ? runSummary.status : c.kpiReady}
             </div>
           </div>
         </section>
 
-        {/* ===== 3-Column Core Observability & Chaos Grid ===== */}
+        {/* ===== 3-Column Core Workspace ===== */}
         <section className="workspace-grid">
-          {/* LEFT: Chaos Fault-Injection & Guardrails */}
+          {/* LEFT: Fault Injection & Guardrails */}
           <div className="panel-card">
             <div className="panel-header">
               <div className="panel-title-wrap">
                 <h2 className="panel-title">
-                  <Sliders size={14} color="#38bdf8" />
-                  <span>{t.chaosPanelTitle}</span>
+                  <Sliders size={13} />
+                  <span>{c.controlsTitle}</span>
                 </h2>
-                <p className="panel-subtitle">{t.chaosPanelSubtitle}</p>
+                <p className="panel-subtitle">{c.controlsSubtitle}</p>
               </div>
             </div>
 
@@ -847,7 +1373,7 @@ export default function App(): React.ReactElement {
                 disabled={isExecuting}
                 onClick={() => applyQuickChaosScenario('optimal')}
               >
-                ⚡ Healthy Parallel
+                {c.presetHealthy}
               </button>
               <button
                 type="button"
@@ -855,7 +1381,7 @@ export default function App(): React.ReactElement {
                 disabled={isExecuting}
                 onClick={() => applyQuickChaosScenario('429_aegis')}
               >
-                🛡️ 429 + Aegis Failover
+                {c.presetFailover}
               </button>
               <button
                 type="button"
@@ -863,7 +1389,7 @@ export default function App(): React.ReactElement {
                 disabled={isExecuting}
                 onClick={() => applyQuickChaosScenario('429_raw')}
               >
-                💥 429 Unprotected
+                {c.presetUnprotected}
               </button>
               <button
                 type="button"
@@ -871,125 +1397,137 @@ export default function App(): React.ReactElement {
                 disabled={isExecuting}
                 onClick={() => applyQuickChaosScenario('budget_halt')}
               >
-                🔒 $0.005 Budget Halt
+                {c.presetBudgetCap}
               </button>
             </div>
 
             <div className="chaos-list">
               <div className={`chaos-item ${chaos.inject429RateLimit ? 'fault-active' : ''}`}>
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggle429}</span>
+                  <span className="chaos-item-title">{c.toggle429}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.inject429RateLimit}
-                    aria-label={t.toggle429}
+                    aria-label={c.toggle429}
                     className={`toggle-switch ${chaos.inject429RateLimit ? 'on-fault' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, inject429RateLimit: !c.inject429RateLimit }))
+                      setChaos((prev) => ({
+                        ...prev,
+                        inject429RateLimit: !prev.inject429RateLimit,
+                      }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggle429Desc}</div>
+                <div className="chaos-item-desc">{c.toggle429Desc}</div>
               </div>
 
               <div className={`chaos-item ${chaos.injectTimeoutSpike ? 'fault-active' : ''}`}>
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggleTimeout}</span>
+                  <span className="chaos-item-title">{c.toggleTimeout}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.injectTimeoutSpike}
-                    aria-label={t.toggleTimeout}
+                    aria-label={c.toggleTimeout}
                     className={`toggle-switch ${chaos.injectTimeoutSpike ? 'on-fault' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, injectTimeoutSpike: !c.injectTimeoutSpike }))
+                      setChaos((prev) => ({
+                        ...prev,
+                        injectTimeoutSpike: !prev.injectTimeoutSpike,
+                      }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggleTimeoutDesc}</div>
+                <div className="chaos-item-desc">{c.toggleTimeoutDesc}</div>
               </div>
 
               <div className={`chaos-item ${chaos.tightCostBudget ? 'fault-active' : ''}`}>
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggleTightBudget}</span>
+                  <span className="chaos-item-title">{c.toggleTightBudget}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.tightCostBudget}
-                    aria-label={t.toggleTightBudget}
+                    aria-label={c.toggleTightBudget}
                     className={`toggle-switch ${chaos.tightCostBudget ? 'on-fault' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, tightCostBudget: !c.tightCostBudget }))
+                      setChaos((prev) => ({ ...prev, tightCostBudget: !prev.tightCostBudget }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggleTightBudgetDesc}</div>
+                <div className="chaos-item-desc">{c.toggleTightBudgetDesc}</div>
               </div>
 
-              <div className={`chaos-item ${chaos.enableCircuitBreaker ? 'guard-active' : ''}`}>
+              <div className="chaos-item">
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggleCircuitBreaker}</span>
+                  <span className="chaos-item-title">{c.toggleCB}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.enableCircuitBreaker}
-                    aria-label={t.toggleCircuitBreaker}
+                    aria-label={c.toggleCB}
                     className={`toggle-switch ${chaos.enableCircuitBreaker ? 'on-guard' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, enableCircuitBreaker: !c.enableCircuitBreaker }))
+                      setChaos((prev) => ({
+                        ...prev,
+                        enableCircuitBreaker: !prev.enableCircuitBreaker,
+                      }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggleCircuitBreakerDesc}</div>
+                <div className="chaos-item-desc">{c.toggleCBDesc}</div>
               </div>
 
-              <div className={`chaos-item ${chaos.enableSemanticRouter ? 'guard-active' : ''}`}>
+              <div className="chaos-item">
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggleSemanticRouter}</span>
+                  <span className="chaos-item-title">{c.toggleRouter}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.enableSemanticRouter}
-                    aria-label={t.toggleSemanticRouter}
+                    aria-label={c.toggleRouter}
                     className={`toggle-switch ${chaos.enableSemanticRouter ? 'on-guard' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, enableSemanticRouter: !c.enableSemanticRouter }))
+                      setChaos((prev) => ({
+                        ...prev,
+                        enableSemanticRouter: !prev.enableSemanticRouter,
+                      }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggleSemanticRouterDesc}</div>
+                <div className="chaos-item-desc">{c.toggleRouterDesc}</div>
               </div>
 
               <div className={`chaos-item ${chaos.forceSequential ? 'fault-active' : ''}`}>
                 <div className="chaos-item-top">
-                  <span className="chaos-item-title">{t.toggleSequential}</span>
+                  <span className="chaos-item-title">{c.toggleSeq}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={chaos.forceSequential}
-                    aria-label={t.toggleSequential}
+                    aria-label={c.toggleSeq}
                     className={`toggle-switch ${chaos.forceSequential ? 'on-fault' : ''}`}
                     onClick={() =>
-                      setChaos((c) => ({ ...c, forceSequential: !c.forceSequential }))
+                      setChaos((prev) => ({ ...prev, forceSequential: !prev.forceSequential }))
                     }
                   />
                 </div>
-                <div className="chaos-item-desc">{t.toggleSequentialDesc}</div>
+                <div className="chaos-item-desc">{c.toggleSeqDesc}</div>
               </div>
             </div>
           </div>
 
-          {/* CENTER: Interactive SVG DAG Canvas + 4-Tier Circuit Breaker Matrix */}
+          {/* CENTER: DAG Canvas + Circuit Breaker Matrix */}
           <div className="dag-center-stack">
             <div className="panel-card">
               <div className="panel-header">
                 <div className="panel-title-wrap">
                   <h2 className="panel-title">
-                    <GitBranch size={14} color="#38bdf8" />
-                    <span>{t.canvasTitle}</span>
+                    <GitBranch size={13} />
+                    <span>{c.canvasTitle}</span>
                   </h2>
-                  <p className="panel-subtitle">{t.canvasHint}</p>
+                  <p className="panel-subtitle">{c.canvasHint}</p>
                 </div>
                 {runSummary && (
                   <span className="mini-chip mono">
@@ -1001,7 +1539,7 @@ export default function App(): React.ReactElement {
               <div className="dag-svg-wrapper">
                 <svg
                   className="dag-svg"
-                  viewBox="0 0 865 395"
+                  viewBox="0 0 870 390"
                   role="img"
                   aria-label={activePreset.title[locale]}
                 >
@@ -1011,61 +1549,72 @@ export default function App(): React.ReactElement {
                       viewBox="0 0 10 10"
                       refX="9"
                       refY="5"
-                      markerWidth="6"
-                      markerHeight="6"
+                      markerWidth="5.5"
+                      markerHeight="5.5"
                       orient="auto-start-reverse"
                     >
-                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569" />
+                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={semanticColors.edgeIdle} />
                     </marker>
                     <marker
-                      id="arrow-active"
+                      id="arrow-done"
                       viewBox="0 0 10 10"
                       refX="9"
                       refY="5"
-                      markerWidth="6"
-                      markerHeight="6"
+                      markerWidth="5.5"
+                      markerHeight="5.5"
                       orient="auto-start-reverse"
                     >
-                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
+                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={semanticColors.edgeDone} />
+                    </marker>
+                    <marker
+                      id="arrow-running"
+                      viewBox="0 0 10 10"
+                      refX="9"
+                      refY="5"
+                      markerWidth="5.5"
+                      markerHeight="5.5"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={semanticColors.blue} />
                     </marker>
                     <marker
                       id="arrow-critical"
                       viewBox="0 0 10 10"
                       refX="9"
                       refY="5"
-                      markerWidth="6.5"
-                      markerHeight="6.5"
+                      markerWidth="6"
+                      markerHeight="6"
                       orient="auto-start-reverse"
                     >
-                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f59e0b" />
+                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={semanticColors.ochre} />
                     </marker>
                   </defs>
 
-                  {/* Topological Wave Column Headers */}
+                  {/* Topological Wave Column Labels */}
                   {topologicalWaves.map((wave, wIdx) => {
                     const avgX =
                       wave.reduce((acc, n) => acc + n.x, 0) / Math.max(1, wave.length);
                     return (
                       <g key={`wave-hdr-${wIdx}`}>
                         <rect
-                          x={avgX - 42}
+                          x={avgX - 44}
                           y={8}
-                          width={84}
+                          width={88}
                           height={18}
-                          rx={9}
-                          fill="rgba(15, 23, 42, 0.88)"
-                          stroke="rgba(148, 163, 184, 0.2)"
+                          rx={4}
+                          fill={semanticColors.nodeFill}
+                          stroke={semanticColors.borderHairline}
                         />
                         <text
                           x={avgX}
                           y={20}
                           textAnchor="middle"
-                          fill="#94a3b8"
-                          fontSize="9.5"
-                          fontWeight="700"
+                          fill={semanticColors.inkSubtle}
+                          fontSize="9"
+                          fontWeight="600"
                           fontFamily="JetBrains Mono, monospace"
                         >
-                          WAVE 0{wIdx + 1} ({wave.length})
+                          {c.wavePrefix} 0{wIdx + 1} ({wave.length})
                         </text>
                       </g>
                     );
@@ -1081,7 +1630,7 @@ export default function App(): React.ReactElement {
                     const y1 = src.y;
                     const x2 = dst.x - NODE_W / 2 - 2;
                     const y2 = dst.y;
-                    const dx = Math.max(40, (x2 - x1) * 0.48);
+                    const dx = Math.max(36, (x2 - x1) * 0.48);
                     const pathD = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
 
                     const isCritEdge = criticalEdgePairs.has(`${edge.source}->${edge.target}`);
@@ -1090,23 +1639,30 @@ export default function App(): React.ReactElement {
                     const isFlowing =
                       dstStatus === 'RUNNING' &&
                       (srcStatus === 'SUCCEEDED' || srcStatus === 'FALLBACK_REROUTED');
+                    const isDone =
+                      srcStatus === 'SUCCEEDED' || srcStatus === 'FALLBACK_REROUTED';
 
                     const strokeColor = isCritEdge
-                      ? '#f59e0b'
+                      ? semanticColors.ochre
                       : isFlowing
-                        ? '#38bdf8'
-                        : srcStatus === 'SUCCEEDED' || srcStatus === 'FALLBACK_REROUTED'
-                          ? 'rgba(56, 189, 248, 0.42)'
-                          : 'rgba(100, 116, 139, 0.42)';
+                        ? semanticColors.blue
+                        : isDone
+                          ? semanticColors.edgeDone
+                          : semanticColors.edgeIdle;
 
                     const markerId = isCritEdge
                       ? 'url(#arrow-critical)'
                       : isFlowing
-                        ? 'url(#arrow-active)'
-                        : 'url(#arrow-default)';
+                        ? 'url(#arrow-running)'
+                        : isDone
+                          ? 'url(#arrow-done)'
+                          : 'url(#arrow-default)';
 
                     const midX = (x1 + x2) / 2;
                     const midY = (y1 + y2) / 2 - 6;
+                    const labelWidth = edge.conditional_label
+                      ? Math.max(66, edge.conditional_label.length * 5.6 + 12)
+                      : 0;
 
                     return (
                       <g key={`${edge.source}->${edge.target}`}>
@@ -1114,26 +1670,26 @@ export default function App(): React.ReactElement {
                           d={pathD}
                           fill="none"
                           stroke={strokeColor}
-                          strokeWidth={isCritEdge ? 2.3 : 1.6}
+                          strokeWidth={isCritEdge ? 1.8 : 1.25}
                           markerEnd={markerId}
                           className={isFlowing ? 'edge-running' : undefined}
                         />
                         {edge.conditional_label && (
                           <g>
                             <rect
-                              x={midX - 36}
+                              x={midX - labelWidth / 2}
                               y={midY - 9}
-                              width={72}
+                              width={labelWidth}
                               height={15}
-                              rx={4}
-                              fill="#0b111e"
-                              stroke="rgba(167, 139, 250, 0.45)"
+                              rx={3}
+                              fill={semanticColors.nodeFill}
+                              stroke={semanticColors.borderIdle}
                             />
                             <text
                               x={midX}
                               y={midY + 2}
                               textAnchor="middle"
-                              fill="#c4b5fd"
+                              fill={semanticColors.inkMuted}
                               fontSize="8.5"
                               fontFamily="JetBrains Mono, monospace"
                             >
@@ -1145,7 +1701,7 @@ export default function App(): React.ReactElement {
                     );
                   })}
 
-                  {/* Interactive Agent Nodes */}
+                  {/* Agent Nodes */}
                   {activePreset.nodes.map((node) => {
                     const span = spanByNodeId.get(node.node_id);
                     const status: NodeStatus =
@@ -1165,7 +1721,8 @@ export default function App(): React.ReactElement {
                       ).selected_model;
 
                     const tierSpec = MODEL_SPECS[tier];
-                    const statusColor = statusAccentColor(status);
+                    const tierColor = swatch[tier];
+                    const sColor = nodeStatusColor(status);
                     const left = node.x - NODE_W / 2;
                     const top = node.y - NODE_H / 2;
 
@@ -1180,19 +1737,36 @@ export default function App(): React.ReactElement {
                               ? 'HALF_OPEN'
                               : 'CLOSED';
 
+                    const badgeWidth = Math.max(44, cbBadgeLabel.length * 5.2 + 10);
+
                     const cbBadgeFill =
-                      cbBadgeLabel === 'FALLBACK' || cbBadgeLabel === 'HALTED' || cbBadgeLabel === 'HALF_OPEN'
-                        ? 'rgba(245, 158, 11, 0.22)'
+                      cbBadgeLabel === 'FALLBACK' ||
+                      cbBadgeLabel === 'HALTED' ||
+                      cbBadgeLabel === 'HALF_OPEN'
+                        ? semanticColors.ochreBg
                         : cbBadgeLabel === 'OPEN'
-                          ? 'rgba(244, 63, 94, 0.24)'
-                          : 'rgba(16, 185, 129, 0.17)';
+                          ? semanticColors.crimsonBg
+                          : semanticColors.sageBg;
+
+                    const cbBadgeStroke =
+                      cbBadgeLabel === 'FALLBACK' ||
+                      cbBadgeLabel === 'HALTED' ||
+                      cbBadgeLabel === 'HALF_OPEN'
+                        ? semanticColors.ochreBorder
+                        : cbBadgeLabel === 'OPEN'
+                          ? semanticColors.crimsonBorder
+                          : semanticColors.sageBorder;
 
                     const cbBadgeText =
-                      cbBadgeLabel === 'FALLBACK' || cbBadgeLabel === 'HALTED' || cbBadgeLabel === 'HALF_OPEN'
-                        ? '#fbbf24'
+                      cbBadgeLabel === 'FALLBACK' ||
+                      cbBadgeLabel === 'HALTED' ||
+                      cbBadgeLabel === 'HALF_OPEN'
+                        ? semanticColors.ochre
                         : cbBadgeLabel === 'OPEN'
-                          ? '#fb7185'
-                          : '#34d399';
+                          ? semanticColors.crimson
+                          : semanticColors.sage;
+
+                    const maxNameChars = locale === 'en' ? 21 : 13;
 
                     return (
                       <g
@@ -1200,65 +1774,50 @@ export default function App(): React.ReactElement {
                         className="dag-node-group"
                         onClick={() => setSelectedNodeId(node.node_id)}
                       >
-                        {/* Selection / Running Halo */}
                         {isSelected && (
                           <rect
                             x={left - 3}
                             y={top - 3}
                             width={NODE_W + 6}
                             height={NODE_H + 6}
-                            rx={12}
+                            rx={9}
                             fill="none"
-                            stroke="#38bdf8"
-                            strokeWidth={1.7}
-                            strokeDasharray={status === 'RUNNING' ? '5 3' : undefined}
-                          />
-                        )}
-                        {status === 'RUNNING' && (
-                          <rect
-                            x={left - 5}
-                            y={top - 5}
-                            width={NODE_W + 10}
-                            height={NODE_H + 10}
-                            rx={14}
-                            fill="none"
-                            stroke="#38bdf8"
-                            strokeWidth={2}
-                            className="node-running-halo"
+                            stroke={semanticColors.ink}
+                            strokeWidth={1.25}
+                            strokeDasharray={status === 'RUNNING' ? '4 3' : undefined}
                           />
                         )}
 
-                        {/* Card Surface */}
                         <rect
                           className="dag-node-rect"
                           x={left}
                           y={top}
                           width={NODE_W}
                           height={NODE_H}
-                          rx={9}
-                          fill={isSelected ? '#131d31' : '#0d1422'}
-                          stroke={isCrit ? '#f59e0b' : statusColor}
-                          strokeWidth={isCrit ? 1.6 : 1.2}
+                          rx={6}
+                          fill={isSelected ? semanticColors.nodeSelectedFill : semanticColors.nodeFill}
+                          stroke={isCrit ? semanticColors.ochre : semanticColors.borderIdle}
+                          strokeWidth={isCrit ? 1.4 : 1}
                         />
 
-                        {/* Top Accent Strip */}
-                        <line
-                          x1={left + 10}
-                          y1={top + 1}
-                          x2={left + NODE_W - 10}
-                          y2={top + 1}
-                          stroke={tierSpec.accentColor}
-                          strokeWidth={2}
+                        {/* Left 3px tier marker */}
+                        <rect
+                          x={left}
+                          y={top + 8}
+                          width={2.5}
+                          height={NODE_H - 16}
+                          rx={1}
+                          fill={tierColor}
                         />
 
-                        {/* Row 1: Role + Status Dot / Critical Star */}
-                        <circle cx={left + 13} cy={top + 15} r={3.8} fill={statusColor} />
+                        {/* Row 1: Role + Crit badge */}
+                        <circle cx={left + 13} cy={top + 16} r={3} fill={sColor} />
                         <text
-                          x={left + 22}
-                          y={top + 18}
-                          fill="#94a3b8"
-                          fontSize="8.8"
-                          fontWeight="700"
+                          x={left + 21}
+                          y={top + 19}
+                          fill={semanticColors.inkSubtle}
+                          fontSize="8.5"
+                          fontWeight="600"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {node.role.toUpperCase()}
@@ -1267,83 +1826,80 @@ export default function App(): React.ReactElement {
                         {isCrit && (
                           <g>
                             <rect
-                              x={left + NODE_W - 44}
-                              y={top + 7}
-                              width={36}
+                              x={left + NODE_W - 42}
+                              y={top + 8}
+                              width={34}
                               height={14}
-                              rx={3.5}
-                              fill="rgba(245, 158, 11, 0.2)"
-                              stroke="rgba(245, 158, 11, 0.55)"
+                              rx={3}
+                              fill={semanticColors.ochreBg}
+                              stroke={semanticColors.ochreBorder}
                             />
                             <text
-                              x={left + NODE_W - 26}
-                              y={top + 16.5}
+                              x={left + NODE_W - 25}
+                              y={top + 17.5}
                               textAnchor="middle"
-                              fill="#fbbf24"
-                              fontSize="7.8"
-                              fontWeight="800"
+                              fill={semanticColors.ochre}
+                              fontSize="7.5"
+                              fontWeight="600"
                               fontFamily="JetBrains Mono, monospace"
                             >
-                              ★ CRIT
+                              CRIT
                             </text>
                           </g>
                         )}
 
-                        {/* Row 2: Localized Node Title */}
+                        {/* Row 2: Node Title */}
                         <text
                           x={left + 11}
-                          y={top + 36}
-                          fill="#f8fafc"
-                          fontSize="11.2"
-                          fontWeight="700"
+                          y={top + 37}
+                          fill={semanticColors.ink}
+                          fontSize="11"
+                          fontWeight="600"
                         >
-                          {truncateText(node.name[locale], 20)}
+                          {truncateText(node.name[locale], maxNameChars)}
                         </text>
 
-                        {/* Row 3: Model Tier Pill */}
-                        <circle
-                          cx={left + 14}
-                          cy={top + 52}
-                          r={3.2}
-                          fill={tierSpec.accentColor}
-                        />
+                        {/* Row 3: Model Tier */}
+                        <circle cx={left + 13} cy={top + 52} r={2.8} fill={tierColor} />
                         <text
-                          x={left + 21}
+                          x={left + 20}
                           y={top + 55}
-                          fill="#cbd5e1"
-                          fontSize="9.2"
+                          fill={semanticColors.inkMuted}
+                          fontSize="9"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {SHORT_TIER_LABEL[tier]}
                         </text>
 
-                        {/* Row 4: Circuit Breaker Badge + Latency/Cost */}
+                        {/* Row 4: Circuit State Badge + Timing/Cost */}
                         <rect
                           x={left + 10}
                           y={top + 63}
-                          width={54}
+                          width={badgeWidth}
                           height={14}
-                          rx={3.5}
+                          rx={3}
                           fill={cbBadgeFill}
+                          stroke={cbBadgeStroke}
+                          strokeWidth={0.8}
                         />
                         <text
-                          x={left + 37}
+                          x={left + 10 + badgeWidth / 2}
                           y={top + 72.5}
                           textAnchor="middle"
                           fill={cbBadgeText}
-                          fontSize="7.8"
-                          fontWeight="800"
+                          fontSize="7.5"
+                          fontWeight="600"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {cbBadgeLabel}
                         </text>
 
                         <text
-                          x={left + NODE_W - 10}
+                          x={left + NODE_W - 9}
                           y={top + 72.5}
                           textAnchor="end"
-                          fill="#94a3b8"
-                          fontSize="8.6"
+                          fill={semanticColors.inkSubtle}
+                          fontSize="8.3"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {span
@@ -1360,27 +1916,24 @@ export default function App(): React.ReactElement {
                 <div className="legend-items">
                   {TIER_DISPLAY_ORDER.map((tier) => (
                     <span key={tier} className="legend-dot-item">
-                      <span
-                        className="legend-dot"
-                        style={{ background: MODEL_SPECS[tier].accentColor }}
-                      />
+                      <span className="legend-dot" style={{ background: swatch[tier] }} />
                       <span className="mono">{SHORT_TIER_LABEL[tier]}</span>
                     </span>
                   ))}
                 </div>
-                <span className="mono" style={{ color: '#fbbf24' }}>
-                  ★ {t.criticalPathBadge}
-                  {runSummary ? `: ${runSummary.critical_path_ms.toFixed(1)}ms` : ''}
+                <span className="legend-crit mono">
+                  {c.criticalLabel}
+                  {runSummary ? `: ${runSummary.critical_path_ms.toFixed(1)} ms` : ''}
                 </span>
               </div>
             </div>
 
-            {/* Live 4-Tier Model Circuit Breakers Matrix */}
+            {/* 4-Tier Model Circuit Breakers */}
             <div className="panel-card">
               <div className="panel-header">
                 <h2 className="panel-title">
-                  <Shield size={14} color="#34d399" />
-                  <span>{t.circuitMatrixTitle}</span>
+                  <Shield size={13} />
+                  <span>{c.circuitTitle}</span>
                 </h2>
               </div>
 
@@ -1392,10 +1945,7 @@ export default function App(): React.ReactElement {
                     <div key={tier} className={`circuit-card state-${snap.state}`}>
                       <div className="circuit-top">
                         <span className="circuit-tier-name">
-                          <span
-                            className="tier-color-dot"
-                            style={{ background: spec.accentColor }}
-                          />
+                          <span className="legend-dot" style={{ background: swatch[tier] }} />
                           <span>{SHORT_TIER_LABEL[tier]}</span>
                         </span>
                         <span className={`circuit-badge ${snap.state} mono`}>{snap.state}</span>
@@ -1403,9 +1953,11 @@ export default function App(): React.ReactElement {
 
                       <div className="circuit-meta-row mono">
                         <span>
-                          fails: {snap.failure_count}/{snap.failure_threshold}
+                          {c.circuitFails}: {snap.failure_count}/{snap.failure_threshold}
                         </span>
-                        <span>trips: {snap.total_trips}</span>
+                        <span>
+                          {c.circuitTrips}: {snap.total_trips}
+                        </span>
                       </div>
 
                       <div className="circuit-meta-row mono">
@@ -1417,7 +1969,7 @@ export default function App(): React.ReactElement {
 
                       {snap.last_error && (
                         <div className="circuit-err-line mono" title={snap.last_error}>
-                          err: {snap.last_error}
+                          {snap.last_error}
                         </div>
                       )}
                     </div>
@@ -1427,12 +1979,12 @@ export default function App(): React.ReactElement {
             </div>
           </div>
 
-          {/* RIGHT: Click-to-Inspect Agent Node & Span Detail Card */}
+          {/* RIGHT: Node & Span Inspector */}
           <div className="panel-card">
             <div className="panel-header">
               <h2 className="panel-title">
-                <Cpu size={14} color="#a78bfa" />
-                <span>{t.inspectorTitle}</span>
+                <Activity size={13} />
+                <span>{c.inspectorTitle}</span>
               </h2>
               <span className="mini-chip mono">{selectedNode.node_id}</span>
             </div>
@@ -1455,10 +2007,10 @@ export default function App(): React.ReactElement {
                   <span className="mini-chip">SLA≤{selectedNode.strict_latency_sla_ms}ms</span>
                 )}
                 {selectedNode.requires_tool_schema && (
-                  <span className="mini-chip">JSON Schema</span>
+                  <span className="mini-chip">JSON schema</span>
                 )}
                 {selectedSpan?.on_critical_path && (
-                  <span className="crit-pill">{t.criticalPathBadge}</span>
+                  <span className="crit-pill">{c.criticalLabel}</span>
                 )}
               </div>
             </div>
@@ -1471,7 +2023,7 @@ export default function App(): React.ReactElement {
                 className={`inspector-tab ${inspectorTab === 'routing' ? 'active' : ''}`}
                 onClick={() => setInspectorTab('routing')}
               >
-                {t.inspectorTabRouting}
+                {c.tabRouting}
               </button>
               <button
                 type="button"
@@ -1480,7 +2032,7 @@ export default function App(): React.ReactElement {
                 className={`inspector-tab ${inspectorTab === 'output' ? 'active' : ''}`}
                 onClick={() => setInspectorTab('output')}
               >
-                {t.inspectorTabOutput}
+                {c.tabOutput}
               </button>
               <button
                 type="button"
@@ -1489,7 +2041,7 @@ export default function App(): React.ReactElement {
                 className={`inspector-tab ${inspectorTab === 'otel' ? 'active' : ''}`}
                 onClick={() => setInspectorTab('otel')}
               >
-                {t.inspectorTabOtel}
+                {c.tabOtel}
               </button>
             </div>
 
@@ -1498,49 +2050,51 @@ export default function App(): React.ReactElement {
                 <>
                   <div className="score-meters">
                     <div className="meter-row">
-                      <div className="meter-label-line mono">
-                        <span>Complexity Score</span>
-                        <span>{previewRouting.complexity_score.toFixed(3)}</span>
+                      <div className="meter-label-line">
+                        <span>{c.labelComplexity}</span>
+                        <span className="meter-label-val mono">
+                          {previewRouting.complexity_score.toFixed(3)}
+                        </span>
                       </div>
                       <div className="meter-track">
                         <div
                           className="meter-fill"
                           style={{
                             width: `${Math.min(100, previewRouting.complexity_score * 100)}%`,
-                            background: '#38bdf8',
                           }}
                         />
                       </div>
                     </div>
 
                     <div className="meter-row">
-                      <div className="meter-label-line mono">
-                        <span>Reasoning Depth</span>
-                        <span>{previewRouting.reasoning_depth_score.toFixed(3)}</span>
+                      <div className="meter-label-line">
+                        <span>{c.labelReasoning}</span>
+                        <span className="meter-label-val mono">
+                          {previewRouting.reasoning_depth_score.toFixed(3)}
+                        </span>
                       </div>
                       <div className="meter-track">
                         <div
                           className="meter-fill"
                           style={{
                             width: `${Math.min(100, previewRouting.reasoning_depth_score * 100)}%`,
-                            background: '#a78bfa',
                           }}
                         />
                       </div>
                     </div>
 
                     <div className="meter-row">
-                      <div className="meter-label-line mono">
-                        <span>USD Budget Pressure</span>
-                        <span>{previewRouting.budget_pressure.toFixed(3)}</span>
+                      <div className="meter-label-line">
+                        <span>{c.labelBudgetPressure}</span>
+                        <span className="meter-label-val mono">
+                          {previewRouting.budget_pressure.toFixed(3)}
+                        </span>
                       </div>
                       <div className="meter-track">
                         <div
-                          className="meter-fill"
+                          className={`meter-fill ${previewRouting.budget_pressure >= 0.65 ? 'warn' : ''}`}
                           style={{
                             width: `${Math.min(100, previewRouting.budget_pressure * 100)}%`,
-                            background:
-                              previewRouting.budget_pressure >= 0.65 ? '#f59e0b' : '#10b981',
                           }}
                         />
                       </div>
@@ -1550,37 +2104,31 @@ export default function App(): React.ReactElement {
                   <div className="candidate-list">
                     {TIER_DISPLAY_ORDER.map((tier) => {
                       const util = previewRouting.candidate_scores[tier];
-                      const isWinner =
-                        (selectedSpan ? selectedSpan.model_executed : previewRouting.selected_model) ===
-                        tier;
+                      const winner = selectedSpan
+                        ? selectedSpan.model_executed
+                        : previewRouting.selected_model;
+                      const isWinner = winner === tier;
                       return (
                         <div
                           key={tier}
                           className={`candidate-row mono ${isWinner ? 'selected' : ''}`}
                         >
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                            <span
-                              className="tier-color-dot"
-                              style={{ background: MODEL_SPECS[tier].accentColor }}
-                            />
+                            <span className="legend-dot" style={{ background: swatch[tier] }} />
                             <span>{tier}</span>
                           </span>
                           <span>
-                            utility={util.toFixed(3)} {isWinner ? '★' : ''}
+                            {util.toFixed(3)}
+                            {isWinner ? ' ✓' : ''}
                           </span>
                         </div>
                       );
                     })}
                   </div>
 
-                  <div className="rationale-box">
-                    <div
-                      className="mono"
-                      style={{ fontSize: 11, color: '#38bdf8', marginBottom: 4 }}
-                    >
-                      ROUTER RATIONALE
-                    </div>
-                    <div>{previewRouting.rationale}</div>
+                  <div className="detail-box">
+                    <div className="detail-box-label">{c.labelRationale}</div>
+                    <div>{renderTextWithInlineCode(previewRouting.rationale)}</div>
                   </div>
                 </>
               )}
@@ -1588,54 +2136,49 @@ export default function App(): React.ReactElement {
               {inspectorTab === 'output' && (
                 <>
                   {selectedSpan?.error && (
-                    <div className="error-callout mono">{selectedSpan.error}</div>
+                    <div className="error-callout mono">
+                      {renderTextWithInlineCode(selectedSpan.error)}
+                    </div>
                   )}
 
                   {selectedSpan && (
                     <div className="inspector-sub-chips mono">
                       <span className="mini-chip">
                         {selectedSpan.fallback_used
-                          ? `${selectedSpan.model_requested} → ${selectedSpan.model_executed}`
-                          : selectedSpan.model_executed}
+                          ? `${COMPACT_TIER_LABEL[selectedSpan.model_requested]} → ${COMPACT_TIER_LABEL[selectedSpan.model_executed]}`
+                          : COMPACT_TIER_LABEL[selectedSpan.model_executed]}
                       </span>
                       <span className="mini-chip">{selectedSpan.duration_ms.toFixed(1)}ms</span>
                       <span className="mini-chip">
-                        {selectedSpan.input_tokens} in / {selectedSpan.output_tokens} out
+                        {selectedSpan.input_tokens}/{selectedSpan.output_tokens} tok
                       </span>
                       <span className="mini-chip">${selectedSpan.cost_usd.toFixed(6)}</span>
-                      <span className="mini-chip">tries={selectedSpan.attempt_count}</span>
+                      <span className="mini-chip">
+                        {c.labelTries}={selectedSpan.attempt_count}
+                      </span>
                     </div>
                   )}
 
-                  <div className="output-box">
-                    {selectedSpan
-                      ? selectedSpan.output_text
-                      : selectedNode.simulated_finding[locale]}
+                  <div className="detail-box">
+                    {renderTextWithInlineCode(
+                      selectedSpan
+                        ? selectedSpan.output_text
+                        : selectedNode.simulated_finding[locale]
+                    )}
                   </div>
 
-                  <div className="rationale-box">
-                    <div
-                      className="mono"
-                      style={{ fontSize: 10.5, color: '#94a3b8', marginBottom: 4 }}
-                    >
-                      AGENT SYSTEM DIRECTIVE
-                    </div>
-                    <div style={{ color: '#cbd5e1', fontSize: 11.5 }}>
-                      {selectedNode.prompt_template}
-                    </div>
+                  <div className="detail-box">
+                    <div className="detail-box-label">{c.labelDirective}</div>
+                    <div style={{ fontSize: 11.5 }}>{selectedNode.prompt_template}</div>
                   </div>
                 </>
               )}
 
               {inspectorTab === 'otel' && (
                 <div className="json-viewer-wrap">
-                  <button
-                    type="button"
-                    className="copy-json-btn"
-                    onClick={handleCopySpanJson}
-                  >
-                    {copiedJson ? <Check size={12} /> : <Copy size={12} />}
-                    <span>{copiedJson ? 'Copied' : 'Copy'}</span>
+                  <button type="button" className="copy-json-btn" onClick={handleCopySpanJson}>
+                    {copiedJson ? <Check size={11} /> : <Copy size={11} />}
+                    <span>{copiedJson ? c.btnCopied : c.btnCopy}</span>
                   </button>
                   <pre className="json-pre">{selectedSpanOtelJson}</pre>
                 </div>
@@ -1644,30 +2187,30 @@ export default function App(): React.ReactElement {
           </div>
         </section>
 
-        {/* ===== OpenTelemetry Execution Waterfall / Flamegraph Timeline ===== */}
+        {/* ===== Execution Waterfall Timeline ===== */}
         <section className="panel-card">
           <div className="panel-header">
             <div className="panel-title-wrap">
               <h2 className="panel-title">
-                <Flame size={15} color="#f59e0b" />
-                <span>{t.waterfallTitle}</span>
+                <Clock size={13} />
+                <span>{c.waterfallTitle}</span>
               </h2>
-              <p className="panel-subtitle">{t.waterfallSubtitle}</p>
+              <p className="panel-subtitle">{c.waterfallSubtitle}</p>
             </div>
 
             <button
               type="button"
-              className="btn-secondary"
+              className="btn-secondary btn-compact"
               disabled={!runSummary}
               onClick={handleExportOtlpJson}
             >
-              <Download size={13} />
-              <span>{t.exportOtlpBtn}</span>
+              <Download size={12} />
+              <span>{c.exportOtlpBtn}</span>
             </button>
           </div>
 
           <div className="waterfall-ruler mono">
-            <span>SPAN / AGENT NODE</span>
+            <span>{c.wfColSpan}</span>
             <div className="ruler-ticks">
               <span>0ms</span>
               <span>{(maxTimelineMs * 0.25).toFixed(0)}ms</span>
@@ -1675,81 +2218,91 @@ export default function App(): React.ReactElement {
               <span>{(maxTimelineMs * 0.75).toFixed(0)}ms</span>
               <span>{maxTimelineMs.toFixed(1)}ms</span>
             </div>
-            <span style={{ textAlign: 'right' }}>MODEL TIER · COST</span>
+            <span style={{ textAlign: 'right' }}>{c.wfColMeta}</span>
           </div>
 
-          <div className="waterfall-rows">
-            {liveSpans.map((span) => {
-              const nodeDef = nodeMap.get(span.node_id);
-              const displayName = nodeDef ? nodeDef.name[locale] : span.node_name;
-              const leftPct = Math.min(
-                96,
-                Math.max(0, (span.start_offset_ms / maxTimelineMs) * 100)
-              );
-              const widthPct = Math.min(
-                100 - leftPct,
-                Math.max(2.2, (span.duration_ms / maxTimelineMs) * 100)
-              );
+          {liveSpans.length === 0 ? (
+            <div className="wf-empty">{c.wfEmpty}</div>
+          ) : (
+            <div className="waterfall-rows">
+              {liveSpans.map((span) => {
+                const nodeDef = nodeMap.get(span.node_id);
+                const displayName = nodeDef ? nodeDef.name[locale] : span.node_name;
+                const leftPct = Math.min(
+                  97,
+                  Math.max(0, (span.start_offset_ms / maxTimelineMs) * 100)
+                );
+                const widthPct = Math.min(
+                  100 - leftPct,
+                  Math.max(1.5, (span.duration_ms / maxTimelineMs) * 100)
+                );
 
-              const barColor =
-                span.status === 'FAILED' || span.status === 'CIRCUIT_OPEN'
-                  ? '#f43f5e'
-                  : span.status === 'BUDGET_HALTED'
-                    ? '#eab308'
-                    : MODEL_SPECS[span.model_executed].accentColor;
+                const barColor =
+                  span.status === 'FAILED' || span.status === 'CIRCUIT_OPEN'
+                    ? semanticColors.crimson
+                    : span.status === 'BUDGET_HALTED'
+                      ? semanticColors.ochre
+                      : swatch[span.model_executed];
 
-              return (
-                <div
-                  key={`${span.span_id}-${span.node_id}`}
-                  className={`waterfall-row ${selectedNodeId === span.node_id ? 'selected' : ''}`}
-                  onClick={() => setSelectedNodeId(span.node_id)}
-                >
-                  <div className="wf-node-col">
-                    <span className="wf-node-name">{displayName}</span>
-                    {span.on_critical_path && (
-                      <span className="crit-pill mono">{t.criticalPathBadge}</span>
-                    )}
-                  </div>
+                const showInnerLabel = widthPct >= 14;
 
-                  <div className="wf-track-col">
-                    <div
-                      className={`wf-span-bar mono ${span.on_critical_path ? 'critical' : ''}`}
-                      style={{
-                        left: `${leftPct}%`,
-                        width: `${widthPct}%`,
-                        background: barColor,
-                      }}
-                      title={`${displayName}: ${span.start_offset_ms}ms → ${span.end_offset_ms}ms (${span.duration_ms}ms)`}
-                    >
-                      {span.duration_ms.toFixed(1)}ms
-                      {span.fallback_used ? ' · FAILOVER' : ''}
+                return (
+                  <div
+                    key={`${span.span_id}-${span.node_id}`}
+                    className={`waterfall-row ${selectedNodeId === span.node_id ? 'selected' : ''}`}
+                    onClick={() => setSelectedNodeId(span.node_id)}
+                  >
+                    <div className="wf-node-col">
+                      <span className="wf-node-name">{displayName}</span>
+                      {span.on_critical_path && (
+                        <span className="crit-pill mono">CRIT</span>
+                      )}
+                    </div>
+
+                    <div className="wf-track-col">
+                      <div
+                        className={`wf-span-bar mono ${span.on_critical_path ? 'critical' : ''}`}
+                        style={{
+                          left: `${leftPct}%`,
+                          width: `${widthPct}%`,
+                          background: barColor,
+                          color: semanticColors.barText,
+                        }}
+                        title={`${displayName}: ${span.start_offset_ms.toFixed(1)}ms → ${span.end_offset_ms.toFixed(1)}ms (${span.duration_ms.toFixed(1)}ms)`}
+                      >
+                        {showInnerLabel
+                          ? `${span.duration_ms.toFixed(1)}ms${span.fallback_used ? ' · failover' : ''}`
+                          : ''}
+                      </div>
+                    </div>
+
+                    <div className="wf-meta-col mono">
+                      <span className="wf-tier-label">
+                        <span
+                          className="legend-dot"
+                          style={{ background: swatch[span.model_executed] }}
+                        />
+                        <span>{COMPACT_TIER_LABEL[span.model_executed]}</span>
+                      </span>
+                      <span>{span.duration_ms.toFixed(0)}ms</span>
+                      <span>${span.cost_usd.toFixed(5)}</span>
                     </div>
                   </div>
-
-                  <div className="wf-meta-col mono">
-                    <span
-                      className="tier-pill"
-                      style={{ borderColor: MODEL_SPECS[span.model_executed].accentColor }}
-                    >
-                      {span.model_executed}
-                    </span>
-                    <span>${span.cost_usd.toFixed(5)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        {/* ===== Empirical Benchmark Suite Table ===== */}
+        {/* ===== Empirical Benchmark Table ===== */}
         <section className="panel-card">
           <div className="panel-header">
             <div className="panel-title-wrap">
               <h2 className="panel-title">
-                <Activity size={15} color="#34d399" />
-                <span>{t.benchmarkSectionTitle}</span>
+                <Activity size={13} />
+                <span>{c.benchTitle}</span>
               </h2>
-              <p className="panel-subtitle">{t.benchmarkSectionSubtitle}</p>
+              <p className="panel-subtitle">{c.benchSubtitle}</p>
             </div>
           </div>
 
@@ -1757,12 +2310,12 @@ export default function App(): React.ReactElement {
             <table className="bench-table">
               <thead>
                 <tr>
-                  <th>{t.benchColScenario}</th>
-                  <th>{t.benchColP50}</th>
-                  <th>{t.benchColP95}</th>
-                  <th>{t.benchColP99}</th>
-                  <th>{t.benchColSuccess}</th>
-                  <th>{t.benchColCost}</th>
+                  <th>{c.benchColScenario}</th>
+                  <th>{c.benchColP50}</th>
+                  <th>{c.benchColP95}</th>
+                  <th>{c.benchColP99}</th>
+                  <th>{c.benchColSuccess}</th>
+                  <th>{c.benchColCost}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1770,12 +2323,12 @@ export default function App(): React.ReactElement {
                   const barPct = Math.round((row.p50Ms / 260) * 100);
                   const barColor =
                     row.badge === 'aegis'
-                      ? '#10b981'
+                      ? semanticColors.sage
                       : row.badge === 'degraded'
-                        ? '#f43f5e'
+                        ? semanticColors.crimson
                         : row.badge === 'parallel'
-                          ? '#38bdf8'
-                          : '#64748b';
+                          ? semanticColors.blue
+                          : semanticColors.inkSubtle;
 
                   return (
                     <tr
@@ -1791,7 +2344,7 @@ export default function App(): React.ReactElement {
                       <td>{row.label[locale]}</td>
                       <td className="mono">
                         <div className="p50-bar-cell">
-                          <span>{row.p50Ms.toFixed(2)}ms</span>
+                          <span>{row.p50Ms.toFixed(2)} ms</span>
                           <div className="p50-mini-track">
                             <div
                               className="p50-mini-fill"
@@ -1800,8 +2353,8 @@ export default function App(): React.ReactElement {
                           </div>
                         </div>
                       </td>
-                      <td className="mono">{row.p95Ms.toFixed(2)}ms</td>
-                      <td className="mono">{row.p99Ms.toFixed(2)}ms</td>
+                      <td className="mono">{row.p95Ms.toFixed(2)} ms</td>
+                      <td className="mono">{row.p99Ms.toFixed(2)} ms</td>
                       <td className="mono col-success">{row.successPct.toFixed(2)}%</td>
                       <td className="mono">${row.avgCostUsd.toFixed(5)}</td>
                     </tr>
@@ -1810,85 +2363,92 @@ export default function App(): React.ReactElement {
               </tbody>
             </table>
           </div>
+
+          <div className="bench-footnote">{c.benchFootnote}</div>
         </section>
 
         {/* ===== Footer ===== */}
         <footer className="studio-footer">
           <div>
-            <strong>Aegis-Flow v1.0.0</strong> · Built by{' '}
-            <strong>{PROFILE_CONFIG.authorDisplayName}</strong> (@{PROFILE_CONFIG.githubHandle} /{' '}
-            {PROFILE_CONFIG.secondaryHandle} · {PROFILE_CONFIG.affiliation})
+            <strong>aegis-flow</strong> v1.0.0 ·{' '}
+            <strong>{PROFILE_CONFIG.displayName}</strong> · {PROFILE_CONFIG.affiliation} ·{' '}
+            <span className="mono">@{PROFILE_CONFIG.githubHandle}</span> /{' '}
+            <span className="mono">@{PROFILE_CONFIG.alternateHandle}</span>
           </div>
           <div className="footer-links">
-            <a href={PROFILE_CONFIG.portfolioHubUrl}>{t.portfolioHub}</a>
+            <a href={PROFILE_CONFIG.portfolioHubUrl}>{c.homeLabel}</a>
             {PROFILE_CONFIG.siblingStudios.map((s) => (
-              <a key={s.id} href={s.liveUrl}>
+              <a key={s.id} href={s.liveUrl} className="mono">
                 {s.name}
               </a>
             ))}
             <a href={PROFILE_CONFIG.currentRepoUrl} target="_blank" rel="noreferrer">
-              GitHub Repository
+              {c.footerSource}
             </a>
           </div>
         </footer>
       </main>
 
-      {/* ===== Optional BYOK Live Gemini API Drawer / Modal ===== */}
+      {/* ===== Optional BYOK Live Gemini Modal ===== */}
       {isByokOpen && (
         <div
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-labelledby="byok-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsByokOpen(false);
+          }}
         >
           <div className="modal-card">
             <h3 id="byok-modal-title" className="modal-title">
-              <Lock size={16} color="#34d399" />
-              <span>{t.byokModalTitle}</span>
+              <Lock size={15} />
+              <span>{c.byokTitle}</span>
             </h3>
-            <p className="modal-desc">{t.byokModalDesc}</p>
+            <p className="modal-desc">{c.byokDesc}</p>
 
             <input
               type="password"
               className="studio-input mono"
-              placeholder={t.byokInputPlaceholder}
+              placeholder={c.byokPlaceholder}
               value={draftApiKey}
               onChange={(e) => setDraftApiKey(e.target.value)}
               autoComplete="off"
             />
 
-            <div className="ram-notice">{t.byokRamNotice}</div>
+            <div className="ram-notice">{c.byokNotice}</div>
 
             <div className="modal-actions">
               {isLiveGemini && (
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn-secondary btn-compact"
                   onClick={() => {
                     setGeminiApiKey('');
                     setDraftApiKey('');
                     setIsByokOpen(false);
                   }}
                 >
-                  {t.byokClearBtn}
+                  {c.byokClear}
                 </button>
               )}
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-secondary btn-compact"
                 onClick={() => setIsByokOpen(false)}
               >
-                {t.byokCancelBtn}
+                {c.byokCancel}
               </button>
               <button
                 type="button"
-                className="btn-execute"
+                className="btn-primary btn-compact"
+                style={{ height: 30 }}
                 onClick={() => {
                   setGeminiApiKey(draftApiKey.trim());
                   setIsByokOpen(false);
                 }}
               >
-                {t.byokSaveBtn}
+                {c.byokSave}
               </button>
             </div>
           </div>

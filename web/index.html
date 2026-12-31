@@ -1,13 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Aegis-Flow Studio — Multi-Agent DAG Runtime, Semantic Budget Router & Trace Flamegraph</title>
+    <title>Aegis-Flow — Multi-Agent DAG Runtime, Circuit Breaker & Trace Waterfall</title>
     <meta
       name="description"
-      content="Production-grade Multi-Agent Async DAG Runtime, 3-State Circuit Breaker, Semantic Budget Router & OpenTelemetry Flamegraph Studio by MA ZIYE."
+      content="Deterministic async multi-agent DAG scheduler with 3-state circuit breakers, complexity/budget routing, SHA-256 checkpoint replay, and critical-path trace waterfall by MA ZIYE."
     />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('aegis-flow_theme_v2');
+          var theme = saved === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
