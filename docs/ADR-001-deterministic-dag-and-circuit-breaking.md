@@ -59,20 +59,21 @@ $$U(m) = U_{\text{quality}}(m, C) + U_{\text{schema}}(m) + U_{\text{pref}}(m) - 
 
 ---
 
-## 3. Empirical Validation (`benchmarks/results.json`)
+## 3. Validation (simulated)
 
-Evaluated across **300 paired 6-node fan-out/fan-in multi-agent DAG executions** (75 trials × 4 configurations, 15% HTTP 429 fault injection on frontier tiers):
+Re-tested on 2026-12-31 with 1,000 simulated runs per cell. Every model tier can fail. Half of the time a retry runs into the same 429, otherwise it is a fresh draw. Scripts and raw results: [`evidence/aegis_flow`](https://github.com/MAZIYEkd/MAZIYEkd.github.io/tree/main/evidence/aegis_flow).
 
-| Architecture Configuration | p50 Latency | p95 Latency | p99 Latency | Success Rate | Avg USD Cost |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **(a) Sequential Chain** (Static Frontier) | `252.53 ms` | `277.91 ms` | `279.10 ms` | `100.00%` | `$0.02788` |
-| **(b) Topological Parallel DAG** (`asyncio.gather`) | `154.14 ms` | `167.29 ms` | `171.16 ms` | `100.00%` | `$0.02788` |
-| **(c) 15% HTTP 429 Chaos** — *Without Circuit Breaker* | `131.40 ms` | `207.63 ms` | `229.83 ms` | `46.67%` | `$0.01789` |
-| **(d) 15% HTTP 429 Chaos** — *With Aegis Breaker + Router* | **`91.86 ms`** | **`128.30 ms`** | **`147.31 ms`** | **`100.00%`** | **`$0.00887`** |
+| Configuration | 15% of calls return 429 | 30% of calls return 429 | 95% CI at 30% | Failed calls per run at 30% |
+| :--- | :---: | :---: | :---: | :---: |
+| No retry | 36.2% | 10.7% | 8.9 to 12.8 | 1.19 |
+| Retry the same model | 75.7% | 42.9% | 39.9 to 46.0 | 3.23 |
+| Retry, then fall back to another model | 98.1% | 84.5% | 82.1 to 86.6 | 2.46 |
+| Fallback and circuit breaker | 98.0% | 84.4% | 82.0 to 86.5 | 2.45 |
+| Fallback, breaker and semantic router | 97.6% | 82.0% | 79.5 to 84.3 | 2.44 |
 
-- **Latency Speedup:** `2.75x` p50 wall-clock speedup vs sequential baseline (`1.64x` from topological concurrency + SLA-aware fast-tier routing).
-- **Fault Resilience:** Restored workflow completion under 15% HTTP 429 storms from `46.67%` to **`100.00%`** (`+53.33` percentage points).
-- **Unit Economics:** Reduced average workflow spend by **`68.17%`** while preserving frontier synthesis on final verdict nodes.
+- **Scheduling:** parallel waves alone give 1.34× to 1.90× lower p50 latency, over four graphs and two latency models.
+- **Resilience:** the gain in completed workflows comes from the fallback models. The breaker avoids 82.8% of failed calls during endpoint-wide outages.
+- **Cost:** the router lowers the estimated spend by 65.8% by choosing cheaper models. Answer quality was not measured.
 
 ---
 
@@ -82,4 +83,4 @@ Evaluated across **300 paired 6-node fan-out/fan-in multi-agent DAG executions**
 | :--- | :--- |
 | **Unstructured Actor Event Mesh** | Difficult to guarantee cycle-free termination, deterministic state hashes, or exact critical-path DP attribution compared to layered BSP DAG waves. |
 | **Neural Embedding Router per Hop** | Adds external embedding/classifier tail latency and failure modes on every hop; deterministic lexical + SLA + budget utility achieves `<0.1ms` overhead and 100% auditability. |
-| **Per-Node Retries Without Shared Breaker** | Retrying the same throttled tier inside a 60s TPM window wastes backoff budget and still fails (`46.67%` success in Scenario C); shared `CircuitBreakerRegistry` immediately diverts sibling tasks to healthy providers. |
+| **Per-Node Retries Without Shared Breaker** | Retrying the same throttled tier inside a 60s TPM window wastes backoff budget and often still fails (42.9% of simulated workflows finish at a 30% failure rate); shared `CircuitBreakerRegistry` immediately diverts sibling tasks to healthy providers. |
