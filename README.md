@@ -86,31 +86,43 @@ For full design rationale, mathematical utility formulation, and trade-off analy
 
 ---
 
-## Simulated Benchmarks (300 Multi-Agent 6-Node DAG Runs, no real LLM calls)
+## Results (simulated, no real LLM calls)
 
-Reproducible in ~2.2 seconds via `python benchmarks/run_benchmarks.py` (results committed in [`benchmarks/results.json`](benchmarks/results.json)). Evaluates a canonical 6-node fan-out/fan-in multi-agent DAG (`1 planner → 4 concurrent specialists → 1 executive synthesizer`) across 75 trials per configuration:
+Re-tested on 2026-12-31. The scripts, the raw results and the commit tested are in [`evidence/aegis_flow`](https://github.com/MAZIYEkd/MAZIYEkd.github.io/tree/main/evidence/aegis_flow).
 
-| Architecture Configuration | p50 Latency | p95 Latency | p99 Latency | Workflow Success | Avg USD Cost |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **(a) Sequential Chain** *(Static Frontier)* | `252.53 ms` | `277.91 ms` | `279.10 ms` | `100.00%` | `$0.02788` |
-| **(b) Topological Parallel DAG** *(`asyncio.gather`)* | `154.14 ms` | `167.29 ms` | `171.16 ms` | `100.00%` | `$0.02788` |
-| **(c) 15% HTTP 429 Chaos** — *WITHOUT Circuit Breaker* | `131.40 ms` | `207.63 ms` | `229.83 ms` | `46.67%` | `$0.01789` |
-| **(d) 15% HTTP 429 Chaos** — *WITH Aegis Breaker + Semantic Router* | **`91.86 ms`** | **`128.30 ms`** | **`147.31 ms`** | **`100.00%`** | **`$0.00887`** |
+### Workflows that finish when model calls fail
 
-### Headline Engineering Gains
-- **`2.75x` p50 End-to-End Speedup** (`252.53 ms → 91.86 ms`; `1.64x` from topological parallelism alone).
-- **`100.00%` vs `46.67%` HTTP-429 Storm Resilience** (`+53.33` percentage-point recovery under 15% frontier quota exhaustion).
-- **`-68.17%` Average Token Cost Reduction** (`$0.02788 → $0.00887` per workflow execution).
+1,000 simulated runs per cell on the 6-node graph (`1 planner → 4 specialists → 1 synthesizer`). Every model can fail, the fallback models too. Half of the time a retry runs into the same 429, otherwise it is a fresh draw.
+
+| Configuration | 15% of calls return 429 | 30% of calls return 429 | 95% CI at 30% | Failed calls per run at 30% |
+| :--- | :---: | :---: | :---: | :---: |
+| No retry | 36.2% | 10.7% | 8.9 to 12.8 | 1.19 |
+| Retry the same model | 75.7% | 42.9% | 39.9 to 46.0 | 3.23 |
+| Retry, then fall back to another model | 98.1% | 84.5% | 82.1 to 86.6 | 2.46 |
+| Fallback and circuit breaker | 98.0% | 84.4% | 82.0 to 86.5 | 2.45 |
+| Fallback, breaker and semantic router | 97.6% | 82.0% | 79.5 to 84.3 | 2.44 |
+
+The gain comes from the fallback models. If failures are independent of each other, retrying the same model does about as well (84.1% at 30%). The breaker mostly saves wasted calls: during endpoint-wide outages it avoids **82.8%** of failed calls (95% CI 80.0 to 84.9, 2,000 runs per arm).
+
+### Parallel against sequential
+
+Same models, same seeds, no faults, router and breaker off. Four workflow graphs and two latency models, 1,000 pairs each: **1.34× to 1.90×** faster at the median, depending on the shape of the graph and on how uneven the latencies are.
+
+### The bundled benchmark
+
+`python benchmarks/run_benchmarks.py` runs 300 workflows in about 2 seconds and writes [`benchmarks/results.json`](benchmarks/results.json). Use it as a regression check, not as a result. In it only the two frontier models can fail, so any run with a fallback always finishes, and its fastest configuration also switches to cheaper and faster models, so its latency gain is not from scheduling alone.
 
 ---
 
 ## Methodology & Limitations
 
-- Benchmarks run on `DeterministicAgentExecutor` (`aegis_flow/engine.py`), a **seeded simulator**: node latency is the catalog's typical model latency scaled by 0.15, and HTTP 429 faults are injected with a seeded RNG. No real LLM calls are made.
+- All figures come from `DeterministicAgentExecutor` (`aegis_flow/engine.py`), a **seeded simulator**: node latency is the catalog's typical model latency scaled down, and HTTP 429 faults are injected with a seeded RNG. No real LLM calls are made.
+- The 84.4% depends on how failures repeat. The full grid of failure rates and patterns is in the results file.
 - USD cost is **estimated** from per-token prices in `MODEL_CATALOG`, not billed usage.
 - The semantic router is a **heuristic** (keyword/structure complexity score + budget pressure), not a learned model.
-- The numbers validate scheduler/circuit-breaker correctness and *relative* gains (parallel vs. sequential, with vs. without breaker). Absolute latency and cost will differ with real providers.
+- The numbers show *relative* gains (parallel vs. sequential, with vs. without fallback). Absolute latency and cost will differ with real providers.
 - State is in-memory; there is no durable persistence or distributed scheduling.
+
 ## Quickstart
 
 ### 1. Python Runtime, Unit Tests & Benchmarks
